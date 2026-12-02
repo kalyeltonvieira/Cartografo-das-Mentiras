@@ -5,3 +5,5 @@ export.cfg
 *.translation
 .DS_Store
 Thumbs.db
+
+build/
