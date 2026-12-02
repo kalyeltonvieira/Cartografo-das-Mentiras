@@ -44,14 +44,14 @@ func _build_world_collisions() -> void:
 	# O rio é uma barreira contínua. A ponte desativa apenas o bloco central,
 	# abrindo uma passagem estreita e física no ponto correto.
 	_add_collision_box(Vector2(830, 225), Vector2(140, 450))
-	_add_collision_box(Vector2(830, 815), Vector2(140, 450))
+	_add_collision_box(Vector2(830, 845), Vector2(140, 510))
 	_add_collision_box(Vector2(830, 467), Vector2(140, 34))
 	_add_collision_box(Vector2(830, 573), Vector2(140, 34))
 	bridge_blocker_shape = _add_collision_box(Vector2(830, 520), Vector2(140, 72))
 
 	# A mata tem uma segunda passagem, fechada até que ao menos uma voz a sustente.
 	_add_collision_box(Vector2(FOREST_GATE_X, 225), Vector2(44, 450))
-	_add_collision_box(Vector2(FOREST_GATE_X, 815), Vector2(44, 450))
+	_add_collision_box(Vector2(FOREST_GATE_X, 845), Vector2(44, 510))
 	_add_collision_box(Vector2(FOREST_GATE_X, 467), Vector2(44, 34))
 	_add_collision_box(Vector2(FOREST_GATE_X, 573), Vector2(44, 34))
 	forest_gate_shape = _add_collision_box(Vector2(FOREST_GATE_X, 520), Vector2(44, 72))
@@ -78,7 +78,7 @@ func _on_game_state_changed() -> void:
 	_sync_from_game_state()
 
 func _sync_from_game_state() -> void:
-	if game_state == null or not is_node_ready():
+	if game_state == null:
 		return
 	var next_bridge := RouteRules.can_cross_river(game_state)
 	var next_forest := RouteRules.can_enter_forest(game_state)
@@ -104,7 +104,7 @@ func _emit_world_status() -> void:
 	if game_state != null and game_state.memory_fragment_found:
 		status_changed.emit("Fragmento recuperado. A lembrança agora faz parte do seu caderno.")
 	elif not bridge_exists:
-		status_changed.emit("O rio está bloqueado. Investigue os moradores e desenhe uma ponte acreditada.")
+		status_changed.emit("O rio está bloqueado. Ouça os moradores e desenhe uma ponte que eles sustentem.")
 	elif not forest_exists:
 		status_changed.emit("A ponte sustenta seus passos. A passagem da mata ainda não foi lembrada.")
 	else:
@@ -127,6 +127,8 @@ func try_interact() -> void:
 		status_changed.emit("Você encontrou um fragmento de memória. Uma voz sussurra: “a igreja ficava depois do sino...”")
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_E or event.keycode == KEY_SPACE:
 			try_interact()
@@ -219,7 +221,7 @@ func _draw_forest() -> void:
 	draw_circle(MEMORY_POSITION, 5, Color("#fff4c7"))
 
 func _draw_road() -> void:
-	if not _belief_exists("road"):
+	if not RouteRules.has_materialized_element(game_state, "road"):
 		return
 	var points := PackedVector2Array([
 		Vector2(90, 560), Vector2(230, 540), Vector2(390, 570),

@@ -34,4 +34,4 @@ Transformar a prévia do vilarejo em uma área 2D percorrível. O jogador precis
 - `game_state.gd`: estado da memória descoberta, sem servidor ou IA.
 
 ## Limitações conhecidas
-O mundo usa formas 2D desenhadas por código como arte provisória. A exploração está em uma única área/cena; não há transições entre múltiplas cenas, animações de sprites, áudio ou salvamento persistente nesta fase.
+O mundo usa formas 2D desenhadas por código como arte provisória. O tipo de elemento desenhado ativa um marco fixo na cena; as coordenadas exatas do traço no mapa ainda não são projetadas sobre a geometria mundial. A exploração está em uma única área/cena; não há transições entre múltiplas cenas, animações de sprites, áudio ou salvamento persistente nesta fase.

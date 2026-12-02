@@ -27,8 +27,8 @@ godot --headless --path . --script res://tests/test_belief_system.gd
 **Exploração:** abra a aba EXPLORAR. Use WASD/setas no desktop ou os botões direcionais no celular. A tecla E ou o botão Investigar interage com o fragmento no bosque.
 
 ## Regra de acesso
-- O rio bloqueia a travessia enquanto a ponte não existir.
-- A passagem para o bosque só abre quando o sistema de crenças materializa a mata.
+- O rio bloqueia a travessia até que o jogador desenhe uma ponte e ela esteja sustentada por testemunhos.
+- A passagem para o bosque só abre quando o jogador desenha a mata e ela está sustentada por testemunhos.
 - Se a ponte ou a mata perder sustentação enquanto o jogador estiver além da passagem, a realidade o devolve à margem segura para evitar um soft-lock.
 - O fragmento no bosque é coletável uma única vez durante a sessão.
 
@@ -43,8 +43,8 @@ godot --headless --path . --script res://tests/test_belief_system.gd
 - Área 2D explorável com câmera seguindo o personagem.
 - Personagem com colisão física (CharacterBody2D).
 - Movimento por WASD/setas e controles direcionais de toque.
-- Colisor do rio abre apenas quando a ponte existe.
-- Portão da mata abre apenas quando a mata existe.
+- Colisor do rio abre apenas quando existe uma ponte desenhada e sustentada.
+- Portão da mata abre apenas quando existe uma mata desenhada e sustentada.
 - Estrada, ponte, casas, rio, bosque e fragmento de memória no mundo.
 - Retorno seguro quando uma passagem desaparece.
 - Testes de regras de rota e coleta única.
@@ -65,4 +65,4 @@ docs/         Decisões e roadmap
 - **Fase 4:** capítulos, progressão, salvamento, áudio e tutorial.
 - **Fase 5:** otimização Android, testes em aparelhos e publicação.
 
-**Validação pendente:** este incremento foi publicado no repositório, mas ainda precisa ser importado/executado no Godot 4 e testado em um dispositivo Android. Nenhum APK foi gerado nesta etapa.
+**Limitação de posicionamento:** nesta fase, desenhar o tipo de elemento ativa o marco correspondente na cena; as coordenadas exatas do traço ainda não são convertidas em geometria mundial.\n\n**Validação pendente:** este incremento foi publicado no repositório, mas ainda precisa ser importado/executado no Godot 4 e testado em um dispositivo Android. Nenhum APK foi gerado nesta etapa.
