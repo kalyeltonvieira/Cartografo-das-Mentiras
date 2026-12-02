@@ -3,6 +3,8 @@ extends Control
 const GameStateScript = preload("res://scripts/game_state.gd")
 const MapCanvasScript = preload("res://scripts/map_canvas.gd")
 const WorldPreviewScript = preload("res://scripts/world_preview.gd")
+const SettingsScript = preload("res://scripts/game_settings.gd")
+const PauseMenuScript = preload("res://scripts/pause_menu.gd")
 const ExplorationScene: PackedScene = preload("res://scenes/exploration_world.tscn")
 
 const COLORS := {
@@ -40,16 +42,45 @@ var chapter_objectives_label: Label
 var tutorial_hint_label: Label
 var tutorial_dismiss_button: Button
 var undo_button: Button
+var settings
+var page_margin: MarginContainer
+var menu_button: Button
+var pause_menu
+var save_status_label: Label
+var _autosave_elapsed := 0.0
+var _last_autosaved_position := Vector2.ZERO
 
 func _ready() -> void:
+	settings = SettingsScript.new()
+	settings.load_from_file()
+	Engine.max_fps = 30 if settings.battery_saver else 60
 	game_state = GameStateScript.new()
 	game_state.load_from_file()
 	game_state.state_changed.connect(_refresh_ui)
 	game_state.state_changed.connect(_save_game_state)
 	_build_interface()
+	pause_menu = PauseMenuScript.new()
+	pause_menu.setup(settings)
+	add_child(pause_menu)
+	pause_menu.preferences_changed.connect(_apply_accessibility_settings)
+	pause_menu.save_requested.connect(_save_progress_now)
 	get_viewport().size_changed.connect(_adapt_layout)
 	_adapt_layout()
 	_refresh_ui()
+	_apply_accessibility_settings()
+	_last_autosaved_position = game_state.get_player_position()
+
+func _process(delta: float) -> void:
+	if exploration_world == null or not is_instance_valid(exploration_world.player):
+		return
+	_autosave_elapsed += delta
+	if _autosave_elapsed < 12.0:
+		return
+	_autosave_elapsed = 0.0
+	var current_position: Vector2 = exploration_world.player.global_position
+	if current_position.distance_to(_last_autosaved_position) >= 18.0:
+		game_state.set_player_position(current_position)
+		_save_game_state()
 
 func _build_interface() -> void:
 	var background := ColorRect.new()
@@ -57,14 +88,14 @@ func _build_interface() -> void:
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
-	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	page_margin = MarginContainer.new()
+	page_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for key in ["left","top","right","bottom"]:
-		margin.add_theme_constant_override("margin_" + key, 22 if key == "left" or key == "right" else 16)
-	add_child(margin)
+		page_margin.add_theme_constant_override("margin_" + key, 22 if key == "left" or key == "right" else 16)
+	add_child(page_margin)
 	var page := VBoxContainer.new()
 	page.add_theme_constant_override("separation", 12)
-	margin.add_child(page)
+	page_margin.add_child(page)
 	page.add_child(_build_header())
 	var separator := ColorRect.new()
 	separator.color = COLORS["line"]
@@ -110,6 +141,12 @@ func _build_header() -> Control:
 	var phase := _make_panel(Color("#e2e8dc"),Color("#cbd7c7"),12)
 	phase.add_child(_label("FASE 03  ·  NARRATIVA SISTÊMICA",11,COLORS["green_dark"],true))
 	row.add_child(phase)
+	save_status_label = _label("SALVO",9,COLORS["green_dark"],true)
+	row.add_child(save_status_label)
+	menu_button = _make_button("MENU")
+	menu_button.custom_minimum_size = Vector2(82,38)
+	menu_button.pressed.connect(_on_pause_pressed)
+	row.add_child(menu_button)
 	return row
 
 func _build_map_section() -> Control:
@@ -217,7 +254,7 @@ func _build_exploration_page() -> Control:
 
 func _make_move_button(symbol: String, direction: String) -> Button:
 	var button := _make_button(symbol)
-	button.custom_minimum_size = Vector2(52,42)
+	button.custom_minimum_size = Vector2(56,50)
 	button.focus_mode = Control.FOCUS_NONE
 	button.button_down.connect(exploration_world.set_touch_direction.bind(direction,true))
 	button.button_up.connect(exploration_world.set_touch_direction.bind(direction,false))
@@ -231,7 +268,7 @@ func _make_tool_button(title: String, tool: String) -> Button:
 	var button := Button.new()
 	button.text = title
 	button.toggle_mode = true
-	button.custom_minimum_size = Vector2(0,38)
+	button.custom_minimum_size = Vector2(0,48)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.add_theme_font_size_override("font_size",11)
 	button.pressed.connect(_on_tool_pressed.bind(tool))
@@ -252,7 +289,7 @@ func _build_testimony_section() -> Control:
 		var button := Button.new()
 		button.text = "%s   ·   conversar" % npc["name"]
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.custom_minimum_size = Vector2(0,38)
+		button.custom_minimum_size = Vector2(0,46)
 		button.add_theme_font_size_override("font_size",12)
 		button.pressed.connect(_on_npc_pressed.bind(npc["id"]))
 		_style_button(button,false)
@@ -344,6 +381,47 @@ func _build_journal_section() -> Control:
 	stack.add_child(journal_label)
 	return panel
 
+func _on_pause_pressed() -> void:
+	if pause_menu != null:
+		pause_menu.toggle_menu()
+
+func _save_progress_now() -> void:
+	if exploration_world != null:
+		exploration_world.persist_player_location()
+	_save_game_state()
+	_trigger_haptic()
+
+func _trigger_haptic() -> void:
+	if settings != null and settings.haptics_enabled and OS.has_feature("android"):
+		Input.vibrate_handheld(18)
+
+func _apply_accessibility_settings() -> void:
+	Engine.max_fps = 30 if settings.battery_saver else 60
+	if map_canvas != null:
+		map_canvas.high_contrast = settings.high_contrast
+		map_canvas.queue_redraw()
+	_apply_accessibility_to_node(self)
+
+func _apply_accessibility_to_node(node: Node) -> void:
+	if node is Label or node is Button:
+		var control := node as Control
+		if not control.has_meta("a11y_base_font_size"):
+			control.set_meta("a11y_base_font_size", control.get_theme_font_size("font_size"))
+		var base_size := int(control.get_meta("a11y_base_font_size"))
+		control.add_theme_font_size_override("font_size", maxi(9, roundi(float(base_size) * settings.text_scale)))
+		if node is Label:
+			if not control.has_meta("a11y_base_font_color"):
+				control.set_meta("a11y_base_font_color", control.get_theme_color("font_color"))
+			var base_color: Color = control.get_meta("a11y_base_font_color")
+			control.add_theme_color_override("font_color", Color("#111111") if settings.high_contrast else base_color)
+		elif node is Button:
+			var button := node as Button
+			_style_button(button, button.button_pressed)
+			if settings.high_contrast:
+				button.add_theme_color_override("font_color", Color("#000000"))
+	for child in node.get_children():
+		_apply_accessibility_to_node(child)
+
 func _make_panel(fill: Color, border: Color, radius: int = 16) -> PanelContainer:
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
@@ -375,10 +453,13 @@ func _make_button(value: String) -> Button:
 func _style_button(button: Button, selected: bool) -> void:
 	var fill := Color("#e5eadf") if selected else Color("#f2ede3")
 	var stroke := Color("#b9cab8") if selected else COLORS["line"]
+	if settings != null and settings.high_contrast:
+		fill = Color("#fffdf5") if not selected else Color("#ffe36e")
+		stroke = Color("#111111")
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = fill
 	normal.border_color = stroke
-	normal.set_border_width_all(1)
+	normal.set_border_width_all(2 if settings != null and settings.high_contrast else 1)
 	normal.set_corner_radius_all(10)
 	normal.content_margin_left = 10
 	normal.content_margin_right = 10
@@ -392,14 +473,22 @@ func _style_button(button: Button, selected: bool) -> void:
 	button.add_theme_stylebox_override("hover",hover)
 	button.add_theme_stylebox_override("pressed",pressed)
 	button.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
-	button.add_theme_color_override("font_color",COLORS["ink"])
-	button.add_theme_color_override("font_hover_color",COLORS["green_dark"])
-	button.add_theme_color_override("font_pressed_color",COLORS["green_dark"])
+	var button_ink := Color("#101010") if settings != null and settings.high_contrast else COLORS["ink"]
+	var button_accent := Color("#000000") if settings != null and settings.high_contrast else COLORS["green_dark"]
+	button.add_theme_color_override("font_color",button_ink)
+	button.add_theme_color_override("font_hover_color",button_accent)
+	button.add_theme_color_override("font_pressed_color",button_accent)
 
 func _adapt_layout() -> void:
 	if body_layout == null or map_panel == null or side_panel == null:
 		return
-	var desktop := get_viewport_rect().size.x >= 1040.0
+	var viewport_size := get_viewport_rect().size
+	var desktop := viewport_size.x >= 1040.0
+	var compact := viewport_size.x < 620.0
+	page_margin.add_theme_constant_override("margin_left", 12 if compact else 22)
+	page_margin.add_theme_constant_override("margin_right", 12 if compact else 22)
+	page_margin.add_theme_constant_override("margin_top", 10 if compact else 16)
+	page_margin.add_theme_constant_override("margin_bottom", 10 if compact else 16)
 	body_layout.vertical = not desktop
 	map_panel.custom_minimum_size = Vector2(620,560) if desktop else Vector2(0,540)
 	side_panel.custom_minimum_size = Vector2(340,0) if desktop else Vector2(0,0)
@@ -479,8 +568,11 @@ func _on_dismiss_tutorial_pressed() -> void:
 	_refresh_ui()
 
 func _save_game_state() -> void:
-	if game_state != null:
-		game_state.save_to_file()
+	if game_state != null and game_state.save_to_file():
+		_last_autosaved_position = game_state.get_player_position()
+		_autosave_elapsed = 0.0
+		if save_status_label != null:
+			save_status_label.text = "SALVO"
 
 func _on_stroke_created(kind: String, points: PackedVector2Array) -> void:
 	game_state.add_element(kind,points)
@@ -501,6 +593,9 @@ func _notification(what: int) -> void:
 		if exploration_world != null:
 			exploration_world.persist_player_location()
 		_save_game_state()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if pause_menu != null:
+			pause_menu.toggle_menu()
 
 func _refresh_ui() -> void:
 	if map_canvas == null:
@@ -533,6 +628,7 @@ func _refresh_ui() -> void:
 	else:
 		reality_label.text = "O vilarejo está mudando. Algumas lembranças começaram a ganhar peso sobre o mundo."
 	journal_label.text = "\n".join(game_state.get_latest_journal())
+	_apply_accessibility_to_node(self)
 	for npc in GameStateScript.NPCS:
 		var button: Button = npc_buttons[npc["id"]]
 		var heard: bool = game_state.has_questioned(npc["id"])

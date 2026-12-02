@@ -13,6 +13,7 @@ var active_tool: String = "road"
 var elements: Array[Dictionary] = []
 var current_points := PackedVector2Array()
 var is_drawing := false
+var high_contrast := false
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -90,7 +91,7 @@ func _draw() -> void:
 		_draw_kind(active_tool, preview, GOLD, true)
 
 func _draw_map_grid() -> void:
-	var line_color := Color("#d9cfba")
+	var line_color := Color("#857f70") if high_contrast else Color("#d9cfba")
 	for x in range(0, int(size.x) + 1, 34):
 		draw_line(Vector2(x, 0), Vector2(x, size.y), line_color, 1.0)
 	for y in range(0, int(size.y) + 1, 34):
@@ -109,11 +110,11 @@ func _draw_elements() -> void:
 		var mapped := PackedVector2Array()
 		for point in element["points"]:
 			mapped.append(_point_to_canvas(point))
-		var color := GREEN
+		var color := Color("#075c2a") if high_contrast else GREEN
 		if not element["exists"]:
-			color = Color("#9f8278")
+			color = Color("#6b2020") if high_contrast else Color("#9f8278")
 		elif element["stability"] == "unstable":
-			color = Color("#c28b4e")
+			color = Color("#805000") if high_contrast else Color("#c28b4e")
 		_draw_kind(element["kind"], mapped, color, not element["exists"])
 
 func _draw_kind(kind: String, points: PackedVector2Array, color: Color, ghost: bool) -> void:

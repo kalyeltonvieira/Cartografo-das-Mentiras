@@ -12,5 +12,11 @@
 ## Fase 4 — Progressão e apresentação
 **Implementada no protótipo:** dois capítulos, objetivos, diálogos com escolhas exclusivas, consequências de reputação, tutorial contextual e persistência de escolhas/posição.
 
-## Fase 5 — Preparação para publicação
-Polimento de arte, áudio, acessibilidade, otimização Android, testes físicos, exportação assinada e publicação.
+## Fase 5 — Preparação mobile e acessibilidade
+**Implementada no protótipo:** menu de pausa, preferências persistentes de acessibilidade, contraste reforçado, vibração opcional, limite de FPS para economia de bateria, áreas de toque ampliadas e salvamento periódico da posição.
+
+## Próximas etapas antes da publicação
+- Arte e animações finais, efeitos sonoros e trilha original.
+- Revisão de desempenho e consumo em aparelhos Android físicos variados.
+- Ícone, telas de abertura, metadados, permissões mínimas e configuração de exportação Android.
+- Exportação APK/AAB assinada, testes de instalação/retomada e publicação.

@@ -5,8 +5,8 @@
 > Neste vilarejo, aquilo em que você acredita pode existir. Mas aquilo que você esquece nunca deveria ter existido.
 
 ## Estado do projeto
-- **Fase atual:** 4 — Progressão e apresentação
-- **Versão:** 0.4.0-prototype
+- **Fase atual:** 5 — Preparação mobile e acessibilidade (protótipo)
+- **Versão:** 0.5.0-prototype
 - **Engine:** Godot 4 + GDScript
 - **Plataforma-alvo:** Android (desenvolvimento também no desktop)
 - **Offline:** sim; o progresso é armazenado localmente
@@ -46,8 +46,18 @@ Credibilidade individual, evidências, refutação de mentiras, confronto com To
 - Tutorial contextual e dispensável.
 - Persistência de escolhas, tutoriais vistos e posição do personagem.
 
-## Salvamento
-Arquivo local: `user://cartografo_save.json` (formato versão 4). Dados antigos da versão anterior continuam compatíveis; novos campos recebem valores padrão.
+## Fase 5 — Preparação mobile e acessibilidade
+- Menu de pausa utilizável por toque e resposta ao botão Voltar do Android.
+- Preferências locais de tamanho do texto (100%, 115%, 130%) e contraste reforçado.
+- Vibração tátil opcional em ações importantes (somente quando suportada no Android).
+- Economia de bateria com limite de 30 FPS; modo padrão limitado a 60 FPS.
+- Autosalvamento periódico da posição durante a exploração, além das alterações narrativas e pausa/fechamento.
+- Áreas de toque ampliadas e margens adaptadas para telas estreitas.
+
+## Preferências e salvamento
+Progresso: `user://cartografo_save.json` (formato versão 4).
+Preferências: `user://cartografo_settings.cfg`.
+Os dois arquivos ficam locais no dispositivo e não exigem conexão.
 
 ## Limitações atuais
-O traço do mapa ainda ativa marcos predefinidos no mundo, em vez de projetar a geometria exata. A arte, animações e áudio são provisórios. APK/AAB e validação em Android físico permanecem pendentes.
+O traço do mapa ainda ativa marcos predefinidos no mundo, em vez de projetar a geometria exata. A arte, animações e áudio continuam provisórios. APK/AAB assinado, configuração final de exportação, testes em aparelhos Android físicos e publicação permanecem pendentes.
