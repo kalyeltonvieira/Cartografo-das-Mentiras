@@ -5,8 +5,8 @@
 > Neste vilarejo, aquilo em que você acredita pode existir. Mas aquilo que você esquece nunca deveria ter existido.
 
 ## Estado do projeto
-- **Fase atual:** 1 — Fundamentos jogáveis
-- **Versão:** 0.1.0-prototype
+- **Fase atual:** 2 — Exploração conectada
+- **Versão:** 0.2.0-prototype
 - **Engine:** Godot 4 + GDScript
 - **Plataforma-alvo:** Android (desenvolvimento também no desktop)
 - **Offline:** sim; sem contas, servidor ou IA generativa
@@ -22,36 +22,39 @@ godot --headless --path . --script res://tests/test_belief_system.gd
 ```
 
 ## Controles
-- Selecione Estrada, Ponte ou Bosque.
-- Arraste mouse ou dedo sobre o mapa para desenhar.
-- Use Apagar e toque perto de um traço para removê-lo.
-- Use Desfazer para retirar o último elemento.
-- Converse com moradores para revelar testemunhos.
+**Mapa:** selecione Estrada, Ponte ou Bosque e desenhe com mouse ou dedo. Converse com os moradores para revelar testemunhos.
 
-## Regra de crença da Fase 1
-Cada testemunho favorável soma +1; cada testemunho contrário soma -1. Só contam os moradores com quem o jogador já conversou.
+**Exploração:** abra a aba EXPLORAR. Use WASD/setas no desktop ou os botões direcionais no celular. A tecla E ou o botão Investigar interage com o fragmento no bosque.
 
-| Condição | Resultado |
-|---|---|
-| Sem apoio favorável | Não materializa |
-| Saldo positivo menor que 2 | Existe, mas está instável |
-| Saldo igual ou maior que 2 | Existe e está estável |
-| Saldo zero ou negativo | Desaparece |
+## Regra de acesso
+- O rio bloqueia a travessia enquanto a ponte não existir.
+- A passagem para o bosque só abre quando o sistema de crenças materializa a mata.
+- Se a ponte ou a mata perder sustentação enquanto o jogador estiver além da passagem, a realidade o devolve à margem segura para evitar um soft-lock.
+- O fragmento no bosque é coletável uma única vez durante a sessão.
 
-## Fase 1
-- Mapa interativo por toque/mouse, grade e rosa dos ventos.
+## Fase 1 — Fundamentos
+- Mapa interativo por toque/mouse.
 - Ferramentas de estrada, ponte, bosque e borracha.
 - Quatro NPCs com depoimentos contraditórios.
-- Sistema de crenças determinístico e local.
-- Prévia do vilarejo com estruturas materializadas.
+- Sistema determinístico de crenças.
 - Caderno de campo, desfazer e testes da lógica.
+
+## Fase 2 — Exploração conectada
+- Área 2D explorável com câmera seguindo o personagem.
+- Personagem com colisão física (CharacterBody2D).
+- Movimento por WASD/setas e controles direcionais de toque.
+- Colisor do rio abre apenas quando a ponte existe.
+- Portão da mata abre apenas quando a mata existe.
+- Estrada, ponte, casas, rio, bosque e fragmento de memória no mundo.
+- Retorno seguro quando uma passagem desaparece.
+- Testes de regras de rota e coleta única.
 
 ## Estrutura
 ```text
-scenes/       Cena principal
-scripts/      Estado, mapa, mundo e interface
+scenes/       Cena principal, jogador e mundo explorável
+scripts/      Estado, mapa, jogador, rotas e mundo
 data/         Dados da vila
-tests/        Testes da mecânica
+tests/        Testes da mecânica e rotas
 docs/         Decisões e roadmap
 ```
 
@@ -62,4 +65,4 @@ docs/         Decisões e roadmap
 - **Fase 4:** capítulos, progressão, salvamento, áudio e tutorial.
 - **Fase 5:** otimização Android, testes em aparelhos e publicação.
 
-A prévia da vila nesta fase ainda não é uma área de exploração controlável. O APK e a validação em dispositivo físico continuam pendentes.
+**Validação pendente:** este incremento foi publicado no repositório, mas ainda precisa ser importado/executado no Godot 4 e testado em um dispositivo Android. Nenhum APK foi gerado nesta etapa.

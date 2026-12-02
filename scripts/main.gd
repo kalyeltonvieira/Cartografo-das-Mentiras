@@ -3,6 +3,7 @@ extends Control
 const GameStateScript = preload("res://scripts/game_state.gd")
 const MapCanvasScript = preload("res://scripts/map_canvas.gd")
 const WorldPreviewScript = preload("res://scripts/world_preview.gd")
+const ExplorationScene: PackedScene = preload("res://scenes/exploration_world.tscn")
 
 const COLORS := {
 	"background": Color("#e8e1d3"), "paper": Color("#f6f1e6"), "panel": Color("#f8f4eb"),
@@ -13,6 +14,8 @@ const COLORS := {
 var game_state
 var map_canvas
 var world_preview
+var exploration_world
+var world_status_label: Label
 var body_layout: BoxContainer
 var map_panel: PanelContainer
 var side_panel: VBoxContainer
@@ -93,11 +96,21 @@ func _build_header() -> Control:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
 	var phase := _make_panel(Color("#e2e8dc"),Color("#cbd7c7"),12)
-	phase.add_child(_label("FASE 01  ·  PROTÓTIPO",11,COLORS["green_dark"],true))
+	phase.add_child(_label("FASE 02  ·  EXPLORAÇÃO",11,COLORS["green_dark"],true))
 	row.add_child(phase)
 	return row
 
 func _build_map_section() -> Control:
+	var tabs := TabContainer.new()
+	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tabs.add_child(_build_map_editor_page())
+	tabs.set_tab_title(0, "MAPA")
+	tabs.add_child(_build_exploration_page())
+	tabs.set_tab_title(1, "EXPLORAR")
+	return tabs
+
+func _build_map_editor_page() -> Control:
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation",10)
 	var heading := HBoxContainer.new()
@@ -105,7 +118,7 @@ func _build_map_section() -> Control:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_child(spacer)
-	heading.add_child(_label("L E S T E   ↑",10,COLORS["muted"],true))
+	heading.add_child(_label("LESTE  ↑",10,COLORS["muted"],true))
 	stack.add_child(heading)
 	var instruction := _label("Escolha uma ferramenta e trace o que ouviu. O mapa só conserva aquilo que encontra testemunhas.",12,COLORS["muted"],false)
 	instruction.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -135,6 +148,72 @@ func _build_map_section() -> Control:
 	footer.add_child(undo_button)
 	stack.add_child(footer)
 	return stack
+
+func _build_exploration_page() -> Control:
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation",8)
+	var heading := _label("A VILA, AGORA EM CARNE E TERRA",12,COLORS["ink"],true)
+	stack.add_child(heading)
+	var instruction := _label("WASD / setas para caminhar. No celular, use as setas abaixo. Atravesse o rio somente quando a ponte existir; a mata só se abre quando alguém acredita nela.",11,COLORS["muted"],false)
+	instruction.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(instruction)
+
+	var viewport_container := SubViewportContainer.new()
+	viewport_container.stretch = true
+	viewport_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	viewport_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	viewport_container.custom_minimum_size = Vector2(300,300)
+	var world_viewport := SubViewport.new()
+	world_viewport.size = Vector2i(960,540)
+	world_viewport.handle_input_locally = true
+	world_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	exploration_world = ExplorationScene.instantiate()
+	exploration_world.setup(game_state)
+	exploration_world.status_changed.connect(_on_exploration_status_changed)
+	world_viewport.add_child(exploration_world)
+	viewport_container.add_child(world_viewport)
+	stack.add_child(viewport_container)
+
+	world_status_label = _label("A ponte e a mata ainda dependem das histórias dos moradores.",11,COLORS["green_dark"],true)
+	world_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(world_status_label)
+
+	var controls := HBoxContainer.new()
+	controls.add_theme_constant_override("separation",10)
+	var dpad := VBoxContainer.new()
+	dpad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dpad.add_theme_constant_override("separation",4)
+	var up_row := HBoxContainer.new()
+	up_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	up_row.add_child(_make_move_button("▲","up"))
+	dpad.add_child(up_row)
+	var mid_row := HBoxContainer.new()
+	mid_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	mid_row.add_theme_constant_override("separation",4)
+	mid_row.add_child(_make_move_button("◀","left"))
+	mid_row.add_child(_make_move_button("▼","down"))
+	mid_row.add_child(_make_move_button("▶","right"))
+	dpad.add_child(mid_row)
+	controls.add_child(dpad)
+	var interact := _make_button("Investigar")
+	interact.custom_minimum_size = Vector2(112,82)
+	interact.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	interact.pressed.connect(exploration_world.try_interact)
+	controls.add_child(interact)
+	stack.add_child(controls)
+	return stack
+
+func _make_move_button(symbol: String, direction: String) -> Button:
+	var button := _make_button(symbol)
+	button.custom_minimum_size = Vector2(52,42)
+	button.focus_mode = Control.FOCUS_NONE
+	button.button_down.connect(exploration_world.set_touch_direction.bind(direction,true))
+	button.button_up.connect(exploration_world.set_touch_direction.bind(direction,false))
+	return button
+
+func _on_exploration_status_changed(message: String) -> void:
+	if world_status_label != null:
+		world_status_label.text = message
 
 func _make_tool_button(title: String, tool: String) -> Button:
 	var button := Button.new()
@@ -185,7 +264,7 @@ func _build_world_section() -> Control:
 	stack.add_theme_constant_override("separation",7)
 	panel.add_child(stack)
 	var heading := HBoxContainer.new()
-	heading.add_child(_label("A REALIDADE MATERIALIZADA",11,COLORS["green_dark"],true))
+	heading.add_child(_label("O MUNDO RESPONDE AO MAPA",11,COLORS["green_dark"],true))
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_child(spacer)
@@ -321,6 +400,8 @@ func _refresh_ui() -> void:
 	if map_canvas == null:
 		return
 	map_canvas.set_elements(game_state.elements)
+	if exploration_world != null:
+		exploration_world.refresh_beliefs()
 	world_preview.set_elements(game_state.elements)
 	materialized_label.text = "%d / %d" % [game_state.get_materialized_count(),game_state.elements.size()]
 	var living: Array[String] = []

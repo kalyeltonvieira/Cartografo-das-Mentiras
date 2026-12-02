@@ -1,6 +1,7 @@
 extends SceneTree
 
 const GameStateScript = preload("res://scripts/game_state.gd")
+const RouteRulesScript = preload("res://scripts/route_rules.gd")
 
 func _initialize() -> void:
 	var state = GameStateScript.new()
@@ -25,7 +26,19 @@ func _initialize() -> void:
 	var forest: Dictionary = state.get_belief("forest")
 	_assert(forest["exists"], "Two believers should materialize the forest.")
 	_assert(forest["stability"] == "stable", "Two believers without opposition stabilize the forest.")
-	print("All belief-system tests passed.")
+	_assert(not RouteRulesScript.can_cross_river(state), "The river should be closed before a bridge witness is heard.")
+	_assert(not RouteRulesScript.can_enter_forest(state), "The forest should be closed before a forest witness is heard.")
+	state.ask_npc("alzira")
+	_assert(RouteRulesScript.can_cross_river(state), "Alzira's bridge testimony should open the unstable bridge.")
+	_assert(RouteRulesScript.can_enter_forest(state), "Alzira's forest testimony should open the forest route.")
+	state.ask_npc("tome")
+	_assert(not RouteRulesScript.can_cross_river(state), "Tomé's contradiction should close the bridge route.")
+	state.ask_npc("bento")
+	_assert(RouteRulesScript.can_cross_river(state), "Bento's testimony should restore the bridge route.")
+	state.ask_npc("lia")
+	_assert(state.mark_memory_fragment_found(), "The memory fragment should be collectible once.")
+	_assert(not state.mark_memory_fragment_found(), "The memory fragment should not be collected twice.")
+	print("All belief and route tests passed.")
 	quit(0)
 
 func _assert(condition: bool, message: String) -> void:

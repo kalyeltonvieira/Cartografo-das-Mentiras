@@ -15,7 +15,16 @@ const ELEMENT_NAMES := {"road":"Estrada","bridge":"Ponte","forest":"Bosque"}
 var questioned_npcs: Dictionary = {}
 var elements: Array[Dictionary] = []
 var next_element_id: int = 1
+var memory_fragment_found: bool = false
 var journal: Array[String] = ["O mapa está em branco. Converse com alguém e descubra o que merece existir."]
+
+func mark_memory_fragment_found() -> bool:
+	if memory_fragment_found:
+		return false
+	memory_fragment_found = true
+	_add_journal("Você encontrou um fragmento de memória sob as árvores antigas.")
+	state_changed.emit()
+	return true
 
 func ask_npc(npc_id: String) -> Dictionary:
 	var npc := get_npc(npc_id)
