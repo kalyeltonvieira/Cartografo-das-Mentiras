@@ -6,7 +6,7 @@
 
 ## Estado do projeto
 - **Fase atual:** 5 — Preparação mobile e acessibilidade (protótipo)
-- **Versão:** 0.5.0-prototype
+- **Versão:** 0.5.1-prototype
 - **Engine:** Godot 4 + GDScript
 - **Plataforma-alvo:** Android (desenvolvimento também no desktop)
 - **Offline:** sim; o progresso é armazenado localmente
@@ -53,6 +53,7 @@ Credibilidade individual, evidências, refutação de mentiras, confronto com To
 - Economia de bateria com limite de 30 FPS; modo padrão limitado a 60 FPS.
 - Autosalvamento periódico da posição durante a exploração, além das alterações narrativas e pausa/fechamento.
 - Áreas de toque ampliadas e margens adaptadas para telas estreitas.
+- Inicialização Android obrigatória em paisagem, viewport 1280 × 720 (16:9) e expansão proporcional para telas mais largas.
 
 ## Preferências e salvamento
 Progresso: `user://cartografo_save.json` (formato versão 4).

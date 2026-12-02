@@ -23,3 +23,5 @@ jobs:
 
       - name: Run phase-five settings tests
         run: godot --headless --path . --script res://tests/test_settings.gd
+      - name: Run landscape mobile configuration tests
+        run: godot --headless --path . --script res://tests/test_mobile_configuration.gd
