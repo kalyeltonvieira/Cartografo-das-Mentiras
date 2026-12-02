@@ -1,0 +1,353 @@
+extends Control
+
+const GameStateScript = preload("res://scripts/game_state.gd")
+const MapCanvasScript = preload("res://scripts/map_canvas.gd")
+const WorldPreviewScript = preload("res://scripts/world_preview.gd")
+
+const COLORS := {
+	"background": Color("#e8e1d3"), "paper": Color("#f6f1e6"), "panel": Color("#f8f4eb"),
+	"ink": Color("#2f3b34"), "muted": Color("#7c8175"), "green": Color("#587a62"),
+	"green_dark": Color("#3e5e49"), "gold": Color("#c08c52"), "line": Color("#d9d0bf")
+}
+
+var game_state
+var map_canvas
+var world_preview
+var body_layout: BoxContainer
+var map_panel: PanelContainer
+var side_panel: VBoxContainer
+var npc_buttons: Dictionary = {}
+var tool_buttons: Dictionary = {}
+var selected_npc_id := ""
+var selected_tool := "road"
+var quote_label: Label
+var testimony_meta_label: Label
+var reality_label: Label
+var journal_label: Label
+var status_label: Label
+var materialized_label: Label
+var support_summary_label: Label
+var undo_button: Button
+
+func _ready() -> void:
+	game_state = GameStateScript.new()
+	game_state.state_changed.connect(_refresh_ui)
+	_build_interface()
+	get_viewport().size_changed.connect(_adapt_layout)
+	_adapt_layout()
+	_refresh_ui()
+
+func _build_interface() -> void:
+	var background := ColorRect.new()
+	background.color = COLORS["background"]
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(background)
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for key in ["left","top","right","bottom"]:
+		margin.add_theme_constant_override("margin_" + key, 22 if key == "left" or key == "right" else 16)
+	add_child(margin)
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 12)
+	margin.add_child(page)
+	page.add_child(_build_header())
+	var separator := ColorRect.new()
+	separator.color = COLORS["line"]
+	separator.custom_minimum_size = Vector2(0,1)
+	page.add_child(separator)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page.add_child(scroll)
+	body_layout = BoxContainer.new()
+	body_layout.add_theme_constant_override("separation", 14)
+	body_layout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body_layout.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.add_child(body_layout)
+	map_panel = _make_panel(COLORS["paper"], COLORS["line"])
+	map_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	body_layout.add_child(map_panel)
+	map_panel.add_child(_build_map_section())
+	side_panel = VBoxContainer.new()
+	side_panel.add_theme_constant_override("separation", 12)
+	side_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	body_layout.add_child(side_panel)
+	side_panel.add_child(_build_testimony_section())
+	side_panel.add_child(_build_world_section())
+	side_panel.add_child(_build_journal_section())
+
+func _build_header() -> Control:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation",12)
+	var title_stack := VBoxContainer.new()
+	title_stack.add_theme_constant_override("separation",2)
+	row.add_child(title_stack)
+	title_stack.add_child(_label("ATLAS DE RUMORES     /     CAPÍTULO 01",10,COLORS["green_dark"],true))
+	title_stack.add_child(_label("Cartógrafo das Mentiras",27,COLORS["ink"],true))
+	title_stack.add_child(_label("O mundo se curva àquilo que alguém ainda se lembra.",12,COLORS["muted"],false))
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(spacer)
+	var phase := _make_panel(Color("#e2e8dc"),Color("#cbd7c7"),12)
+	phase.add_child(_label("FASE 01  ·  PROTÓTIPO",11,COLORS["green_dark"],true))
+	row.add_child(phase)
+	return row
+
+func _build_map_section() -> Control:
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation",10)
+	var heading := HBoxContainer.new()
+	heading.add_child(_label("O MAPA INACABADO",12,COLORS["ink"],true))
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(spacer)
+	heading.add_child(_label("L E S T E   ↑",10,COLORS["muted"],true))
+	stack.add_child(heading)
+	var instruction := _label("Escolha uma ferramenta e trace o que ouviu. O mapa só conserva aquilo que encontra testemunhas.",12,COLORS["muted"],false)
+	instruction.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(instruction)
+	map_canvas = MapCanvasScript.new()
+	map_canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	map_canvas.custom_minimum_size = Vector2(300,390)
+	map_canvas.stroke_created.connect(_on_stroke_created)
+	map_canvas.erase_requested.connect(_on_erase_requested)
+	stack.add_child(map_canvas)
+	var toolbar := HBoxContainer.new()
+	toolbar.add_theme_constant_override("separation",7)
+	toolbar.add_child(_make_tool_button("Estrada","road"))
+	toolbar.add_child(_make_tool_button("Ponte","bridge"))
+	toolbar.add_child(_make_tool_button("Bosque","forest"))
+	toolbar.add_child(_make_tool_button("Apagar","erase"))
+	stack.add_child(toolbar)
+	var footer := HBoxContainer.new()
+	footer.add_theme_constant_override("separation",10)
+	status_label = _label("Ferramenta: estrada",11,COLORS["green_dark"],true)
+	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(status_label)
+	undo_button = _make_button("Desfazer")
+	undo_button.custom_minimum_size = Vector2(94,34)
+	undo_button.pressed.connect(_on_undo_pressed)
+	footer.add_child(undo_button)
+	stack.add_child(footer)
+	return stack
+
+func _make_tool_button(title: String, tool: String) -> Button:
+	var button := Button.new()
+	button.text = title
+	button.toggle_mode = true
+	button.custom_minimum_size = Vector2(0,38)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size",11)
+	button.pressed.connect(_on_tool_pressed.bind(tool))
+	tool_buttons[tool] = button
+	_style_button(button,tool == selected_tool)
+	return button
+
+func _build_testimony_section() -> Control:
+	var panel := _make_panel(COLORS["panel"],COLORS["line"])
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation",8)
+	panel.add_child(stack)
+	stack.add_child(_label("AS VOZES DA ALDEIA",11,COLORS["green_dark"],true))
+	var intro := _label("Quatro moradores guardam versões diferentes do mesmo lugar. Toque para escutar.",11,COLORS["muted"],false)
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(intro)
+	for npc in GameStateScript.NPCS:
+		var button := Button.new()
+		button.text = "%s   ·   conversar" % npc["name"]
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.custom_minimum_size = Vector2(0,38)
+		button.add_theme_font_size_override("font_size",12)
+		button.pressed.connect(_on_npc_pressed.bind(npc["id"]))
+		_style_button(button,false)
+		npc_buttons[npc["id"]] = button
+		stack.add_child(button)
+	var divider := ColorRect.new()
+	divider.color = COLORS["line"]
+	divider.custom_minimum_size = Vector2(0,1)
+	stack.add_child(divider)
+	quote_label = _label("Ninguém falou com você ainda. Comece pela hospedaria.",12,COLORS["ink"],false)
+	quote_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	quote_label.custom_minimum_size = Vector2(0,58)
+	stack.add_child(quote_label)
+	testimony_meta_label = _label("TESTEMUNHO NÃO INVESTIGADO",9,COLORS["muted"],true)
+	stack.add_child(testimony_meta_label)
+	return panel
+
+func _build_world_section() -> Control:
+	var panel := _make_panel(Color("#edf0e7"),Color("#d2d9ca"))
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation",7)
+	panel.add_child(stack)
+	var heading := HBoxContainer.new()
+	heading.add_child(_label("A REALIDADE MATERIALIZADA",11,COLORS["green_dark"],true))
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(spacer)
+	materialized_label = _label("0",13,COLORS["green_dark"],true)
+	heading.add_child(materialized_label)
+	stack.add_child(heading)
+	world_preview = WorldPreviewScript.new()
+	world_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	world_preview.custom_minimum_size = Vector2(250,150)
+	stack.add_child(world_preview)
+	reality_label = _label("Nenhuma estrutura ganhou forma ainda.",11,COLORS["muted"],false)
+	reality_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(reality_label)
+	support_summary_label = _label("Fale com os moradores para sustentar seus desenhos.",10,COLORS["muted"],false)
+	support_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(support_summary_label)
+	return panel
+
+func _build_journal_section() -> Control:
+	var panel := _make_panel(COLORS["panel"],COLORS["line"])
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation",6)
+	panel.add_child(stack)
+	stack.add_child(_label("CADERNO DE CAMPO",10,COLORS["green_dark"],true))
+	journal_label = _label("O mapa espera pela primeira história.",10,COLORS["muted"],false)
+	journal_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(journal_label)
+	return panel
+
+func _make_panel(fill: Color, border: Color, radius: int = 16) -> PanelContainer:
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(radius)
+	style.content_margin_left = 15
+	style.content_margin_top = 14
+	style.content_margin_right = 15
+	style.content_margin_bottom = 14
+	panel.add_theme_stylebox_override("panel",style)
+	return panel
+
+func _label(value: String, font_size: int, color: Color, bold: bool) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.add_theme_font_size_override("font_size",font_size)
+	label.add_theme_color_override("font_color",color)
+	return label
+
+func _make_button(value: String) -> Button:
+	var button := Button.new()
+	button.text = value
+	button.add_theme_font_size_override("font_size",11)
+	_style_button(button,false)
+	return button
+
+func _style_button(button: Button, selected: bool) -> void:
+	var fill := Color("#e5eadf") if selected else Color("#f2ede3")
+	var stroke := Color("#b9cab8") if selected else COLORS["line"]
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = fill
+	normal.border_color = stroke
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(10)
+	normal.content_margin_left = 10
+	normal.content_margin_right = 10
+	normal.content_margin_top = 7
+	normal.content_margin_bottom = 7
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color("#e9e5d9")
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color("#d9e2d5")
+	button.add_theme_stylebox_override("normal",normal)
+	button.add_theme_stylebox_override("hover",hover)
+	button.add_theme_stylebox_override("pressed",pressed)
+	button.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+	button.add_theme_color_override("font_color",COLORS["ink"])
+	button.add_theme_color_override("font_hover_color",COLORS["green_dark"])
+	button.add_theme_color_override("font_pressed_color",COLORS["green_dark"])
+
+func _adapt_layout() -> void:
+	if body_layout == null or map_panel == null or side_panel == null:
+		return
+	var desktop := get_viewport_rect().size.x >= 1040.0
+	body_layout.vertical = not desktop
+	map_panel.custom_minimum_size = Vector2(620,560) if desktop else Vector2(0,540)
+	side_panel.custom_minimum_size = Vector2(340,0) if desktop else Vector2(0,0)
+	map_canvas.custom_minimum_size = Vector2(300,390) if desktop else Vector2(280,390)
+
+func _on_tool_pressed(tool: String) -> void:
+	selected_tool = tool
+	map_canvas.active_tool = tool
+	for key in tool_buttons:
+		var button: Button = tool_buttons[key]
+		button.button_pressed = key == tool
+		_style_button(button,key == tool)
+	var names := {"road":"estrada","bridge":"ponte","forest":"bosque","erase":"borracha"}
+	status_label.text = "Ferramenta: %s" % names[tool]
+
+func _on_npc_pressed(npc_id: String) -> void:
+	selected_npc_id = npc_id
+	var npc: Dictionary = game_state.ask_npc(npc_id)
+	if npc.is_empty():
+		return
+	quote_label.text = "“%s”" % npc["quote"]
+	var facts: Dictionary = npc["facts"]
+	var labels: Array[String] = []
+	for kind in ["bridge","forest","road"]:
+		var opinion: String = facts.get(kind,"unknown")
+		if opinion == "believe":
+			labels.append("confirma %s" % _kind_name(kind).to_lower())
+		elif opinion == "deny":
+			labels.append("nega %s" % _kind_name(kind).to_lower())
+	testimony_meta_label.text = "   ·   ".join(PackedStringArray(labels)).to_upper() if not labels.is_empty() else "SEM TESTEMUNHO SOBRE ESTES LUGARES"
+	_refresh_ui()
+
+func _on_stroke_created(kind: String, points: PackedVector2Array) -> void:
+	game_state.add_element(kind,points)
+	_refresh_ui()
+
+func _on_erase_requested(position: Vector2) -> void:
+	if not game_state.erase_nearest(position):
+		status_label.text = "Nenhum traço próximo para apagar."
+	_refresh_ui()
+
+func _on_undo_pressed() -> void:
+	if not game_state.undo_last_element():
+		status_label.text = "O mapa ainda está em branco."
+	_refresh_ui()
+
+func _refresh_ui() -> void:
+	if map_canvas == null:
+		return
+	map_canvas.set_elements(game_state.elements)
+	world_preview.set_elements(game_state.elements)
+	materialized_label.text = "%d / %d" % [game_state.get_materialized_count(),game_state.elements.size()]
+	var living: Array[String] = []
+	for kind in ["bridge","forest","road"]:
+		var belief: Dictionary = game_state.get_belief(kind)
+		var state_name := "sem testemunhas"
+		if belief["exists"]:
+			state_name = "instável" if belief["stability"] == "unstable" else "estável"
+		living.append("%s: %s" % [_kind_name(kind),state_name])
+	support_summary_label.text = "   ·   ".join(living)
+	var present_count := game_state.get_materialized_count()
+	if present_count == 0:
+		reality_label.text = "Nenhuma estrutura ganhou forma ainda. Um desenho precisa de ao menos uma testemunha sem oposição suficiente."
+	elif present_count == 1:
+		reality_label.text = "Uma parte do vilarejo reconheceu seu desenho. A realidade ainda pode vacilar."
+	else:
+		reality_label.text = "O vilarejo está mudando. Algumas lembranças começaram a ganhar peso sobre o mundo."
+	journal_label.text = "\n".join(game_state.get_latest_journal())
+	for npc in GameStateScript.NPCS:
+		var button: Button = npc_buttons[npc["id"]]
+		var heard: bool = game_state.has_questioned(npc["id"])
+		button.text = ("✓   %s   ·   ouvido" if heard else "＋   %s   ·   conversar") % npc["name"]
+		_style_button(button,npc["id"] == selected_npc_id)
+	undo_button.disabled = game_state.elements.is_empty()
+	if selected_npc_id == "":
+		quote_label.text = "Ninguém falou com você ainda. Comece pela hospedaria."
+		testimony_meta_label.text = "TESTEMUNHO NÃO INVESTIGADO"
+
+func _kind_name(kind: String) -> String:
+	return {"bridge":"Ponte","forest":"Bosque","road":"Estrada"}.get(kind,kind.capitalize())

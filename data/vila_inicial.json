@@ -1,0 +1,18 @@
+{
+  "chapter_id": "vila-inicial",
+  "title": "A vila que esqueceu",
+  "description": "Quatro moradores guardam versões conflitantes sobre a ponte, o bosque e a estrada.",
+  "rules": {
+    "presence": "Um lugar precisa de ao menos uma testemunha que acredite nele.",
+    "contradiction": "Cada testemunho contrário reduz o saldo de crença.",
+    "unstable": "Saldo positivo menor que dois: a estrutura existe, mas pode vacilar.",
+    "stable": "Saldo igual ou superior a dois: a estrutura permanece estável."
+  },
+  "npcs": [
+    {"id":"alzira","beliefs":{"bridge":"believe","forest":"believe"}},
+    {"id":"tome","beliefs":{"bridge":"deny"}},
+    {"id":"lia","beliefs":{"forest":"believe","road":"believe"}},
+    {"id":"bento","beliefs":{"bridge":"believe","road":"deny"}}
+  ],
+  "drawing_tools": ["road","bridge","forest"]
+}
