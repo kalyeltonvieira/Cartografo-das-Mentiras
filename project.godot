@@ -1,11 +1,12 @@
 ; Engine configuration file.
-; Cartógrafo das Mentiras — Fase 5.1: layout mobile em paisagem 16:9.
+; Cartógrafo das Mentiras — Fase 6: direção de arte e HUD em paisagem.
 config_version=5
 
 [application]
 config/name="Cartógrafo das Mentiras"
 config/description="Uma aventura narrativa sobre mapas, rumores e a realidade que nasce da crença."
-config/version="0.5.1"
+config/version="0.6.0"
+config/icon="res://assets/icon.svg"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.0", "GL Compatibility")
 

@@ -5,8 +5,8 @@
 > Neste vilarejo, aquilo em que você acredita pode existir. Mas aquilo que você esquece nunca deveria ter existido.
 
 ## Estado do projeto
-- **Fase atual:** 5 — Preparação mobile e acessibilidade (protótipo)
-- **Versão:** 0.5.1-prototype
+- **Fase atual:** 6 — Direção de arte e HUD (protótipo)
+- **Versão:** 0.6.0-prototype
 - **Engine:** Godot 4 + GDScript
 - **Plataforma-alvo:** Android (desenvolvimento também no desktop)
 - **Offline:** sim; o progresso é armazenado localmente
@@ -55,10 +55,21 @@ Credibilidade individual, evidências, refutação de mentiras, confronto com To
 - Áreas de toque ampliadas e margens adaptadas para telas estreitas.
 - Inicialização Android obrigatória em paisagem, viewport 1280 × 720 (16:9) e expansão proporcional para telas mais largas.
 
+## Fase 6 — Direção de arte e HUD
+- Interface em duas colunas, com identidade visual verde-profundo e papel cartográfico.
+- Painel de contexto separado em Vozes, Jornada e Mundo.
+- Exploração abre primeiro; controles direcionais e Investigar ficam sobre o cenário.
+- Vila redesenhada, rio ilustrado, ponte de madeira, bosque fantasma/materializado e personagem de viajante.
+- Carta com curvas de nível, grade discreta e ferramentas mais legíveis.
+- Ícone próprio do Cartógrafo integrado ao pacote Android.
+- Build Android 0.6.0 (debug), testada no emulador em paisagem 3120 × 1440.
+
+Detalhes e limites: [Revisão visual 0.6.0](docs/REVISAO_VISUAL_0_6.md).
+
 ## Preferências e salvamento
 Progresso: `user://cartografo_save.json` (formato versão 4).
 Preferências: `user://cartografo_settings.cfg`.
 Os dois arquivos ficam locais no dispositivo e não exigem conexão.
 
 ## Limitações atuais
-O traço do mapa ainda ativa marcos predefinidos no mundo, em vez de projetar a geometria exata. A arte, animações e áudio continuam provisórios. APK/AAB assinado, configuração final de exportação, testes em aparelhos Android físicos e publicação permanecem pendentes.
+O traço do mapa ainda ativa marcos predefinidos no mundo, em vez de projetar a geometria exata. A arte procedural e as animações continuam provisórias, e ainda faltam áudio, telas de abertura e validação em aparelhos físicos. O APK atual é de depuração; a assinatura de produção, AAB de release e publicação permanecem pendentes.

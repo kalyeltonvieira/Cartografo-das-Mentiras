@@ -15,6 +15,9 @@
 ## Fase 5 — Preparação mobile e acessibilidade
 **Implementada no protótipo:** menu de pausa, preferências persistentes de acessibilidade, contraste reforçado, vibração opcional, limite de FPS para economia de bateria, áreas de toque ampliadas e salvamento periódico da posição.
 
+## Fase 6 — Direção de arte e HUD
+**Implementada no protótipo:** HUD em paisagem, navegação por abas, tela inicial de exploração, cenário procedural ilustrado, personagem redesenhado, carta cartográfica e controles sobrepostos ao mundo. APK 0.6.0 instalado e inspecionado no emulador. Ver [revisão visual 0.6.0](REVISAO_VISUAL_0_6.md).
+
 ## Próximas etapas antes da publicação
 - Arte e animações finais, efeitos sonoros e trilha original.
 - Revisão de desempenho e consumo em aparelhos Android físicos variados.

@@ -91,12 +91,20 @@ func _draw() -> void:
 		_draw_kind(active_tool, preview, GOLD, true)
 
 func _draw_map_grid() -> void:
-	var line_color := Color("#857f70") if high_contrast else Color("#d9cfba")
-	for x in range(0, int(size.x) + 1, 34):
+	var line_color := Color("#6d6b5e", 0.22) if not high_contrast else Color("#56564d", 0.58)
+	for x in range(0, int(size.x) + 1, 48):
 		draw_line(Vector2(x, 0), Vector2(x, size.y), line_color, 1.0)
-	for y in range(0, int(size.y) + 1, 34):
+	for y in range(0, int(size.y) + 1, 48):
 		draw_line(Vector2(0, y), Vector2(size.x, y), line_color, 1.0)
-	draw_rect(Rect2(Vector2(12, 12), size - Vector2(24, 24)), Color("#c9baa0"), false, 1.2)
+
+	# Curvas de nível discretas: o mapa parece papel cartográfico, não uma planilha.
+	for ring in range(5):
+		var center := Vector2(size.x * (0.23 + float(ring % 2) * 0.57), size.y * (0.28 + float(ring % 3) * 0.24))
+		var radius := 34.0 + float(ring) * 15.0
+		draw_arc(center, radius, 0.25, TAU - 0.2, 56, Color("#b8aa8c", 0.26), 1.0)
+		draw_arc(center + Vector2(5, 2), radius + 10.0, 0.35, TAU - 0.3, 56, Color("#b8aa8c", 0.18), 1.0)
+	draw_rect(Rect2(Vector2(9, 9), size - Vector2(18, 18)), Color("#b7a98d"), false, 1.4)
+	draw_rect(Rect2(Vector2(14, 14), size - Vector2(28, 28)), Color("#d6c7a9", 0.55), false, 1.0)
 
 func _draw_compass() -> void:
 	var center := Vector2(size.x - 43, 48)
