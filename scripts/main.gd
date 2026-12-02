@@ -525,7 +525,7 @@ func _refresh_ui() -> void:
 	_rebuild_dialogue_choices()
 	if selected_npc_id != "":
 		credibility_label.text = "Credibilidade: %d/100 · %s" % [game_state.get_credibility(selected_npc_id), game_state.get_credibility_label(selected_npc_id)]
-	var present_count := game_state.get_materialized_count()
+	var present_count: int = game_state.get_materialized_count()
 	if present_count == 0:
 		reality_label.text = "Nenhuma estrutura ganhou forma ainda. Um desenho precisa de ao menos uma testemunha sem oposição suficiente."
 	elif present_count == 1:
@@ -555,7 +555,7 @@ func _update_chapter_panel() -> void:
 	if progress["chapter_id"] == "complete":
 		lines.append("✓  Jornada inicial concluída")
 	chapter_objectives_label.text = "\n".join(lines)
-	var hint := game_state.get_tutorial_hint()
+	var hint: String = game_state.get_tutorial_hint()
 	tutorial_hint_label.text = hint
 	tutorial_hint_label.visible = not hint.is_empty()
 	tutorial_dismiss_button.visible = not hint.is_empty()

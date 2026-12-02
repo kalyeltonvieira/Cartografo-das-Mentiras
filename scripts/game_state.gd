@@ -253,9 +253,6 @@ func choose_story_option(choice_id: String) -> Dictionary:
 			return {"success":true,"message":"O sino permanece mudo. Talvez algumas lembranças sejam perigosas demais para despertar."}
 	return {"success":false,"message":"Escolha desconhecida."}
 
-func was_confronted(npc_id: String) -> bool:
-	return confronted_npcs.has(npc_id)
-
 func mark_memory_fragment_found() -> bool:
 	return reveal_evidence("memory_fragment")
 
