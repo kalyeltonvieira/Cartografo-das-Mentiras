@@ -5,11 +5,11 @@
 > Neste vilarejo, aquilo em que você acredita pode existir. Mas aquilo que você esquece nunca deveria ter existido.
 
 ## Estado do projeto
-- **Fase atual:** 3 — Narrativa sistêmica
-- **Versão:** 0.3.0-prototype
+- **Fase atual:** 4 — Progressão e apresentação
+- **Versão:** 0.4.0-prototype
 - **Engine:** Godot 4 + GDScript
 - **Plataforma-alvo:** Android (desenvolvimento também no desktop)
-- **Offline:** sim; sem contas, servidor ou IA generativa
+- **Offline:** sim; o progresso é armazenado localmente
 
 ## Executar
 1. Instale Godot 4.
@@ -22,46 +22,32 @@ godot --headless --path . --script res://tests/test_belief_system.gd
 ```
 
 ## Controles
-**Mapa:** selecione Estrada, Ponte ou Bosque e desenhe com mouse ou dedo. Converse com os moradores para revelar testemunhos.
+**Mapa:** selecione Estrada, Ponte ou Bosque e desenhe com mouse ou dedo.
 
-**Exploração:** abra EXPLORAR, caminhe com WASD/setas ou controles direcionais de toque. Aproxime-se de um brilho e pressione E ou Investigar para recolher uma evidência.
+**Exploração:** abra EXPLORAR, caminhe com WASD/setas ou controles de toque. Aproxime-se dos brilhos e pressione E/Investigar.
 
-**Confronto:** depois de encontrar o livro do embarcadouro, selecione Tomé e use “Confrontar Tomé com as provas”.
+**Diálogos:** selecione um morador. Quando uma escolha for desbloqueada, seus botões aparecem abaixo do depoimento.
 
 ## Fase 1 — Fundamentos
-- Mapa interativo, ferramentas de estrada, ponte, bosque e borracha.
-- Quatro NPCs com depoimentos contraditórios.
-- Sistema determinístico de crenças, caderno e desfazer.
+Mapa desenhável, ferramentas, moradores, crenças, materialização e caderno.
 
 ## Fase 2 — Exploração conectada
-- Área top-down, personagem, câmera e colisões.
-- Rio e bosque abertos apenas por elementos desenhados e sustentados.
-- Fragmento de memória interativo.
+Personagem top-down, colisões, câmera, controles desktop/toque, rio/ponte e portão do bosque condicionados ao mapa.
 
 ## Fase 3 — Narrativa sistêmica
-- Credibilidade individual e testemunhos ponderados.
-- Evidências físicas que corroboram ou refutam afirmações.
-- Mentira deliberada de Tomé e confronto narrativo.
-- Salvamento automático local: `user://cartografo_save.json`.
-- Persistência de testemunhos, mapa, evidências, reputação e confrontos.
+Credibilidade individual, evidências, refutação de mentiras, confronto com Tomé e salvamento local.
 
-## Regra de crença
-Cada depoimento contribui com credibilidade / 100. Uma evidência corroboradora acrescenta 0,42 ao tipo de lugar relacionado. Uma afirmação comprovadamente falsa deixa de contar. Ainda é necessário ao menos um testemunho favorável e saldo positivo para materializar um elemento.
+## Fase 4 — Progressão e apresentação
+- Capítulo 01: A ponte esquecida.
+- Capítulo 02: O sino sem sombra.
+- Objetivos de capítulo atualizados em tempo real.
+- Escolhas exclusivas no confronto com Tomé.
+- Decisão de restaurar o sino ou manter o silêncio.
+- Tutorial contextual e dispensável.
+- Persistência de escolhas, tutoriais vistos e posição do personagem.
 
-## Estrutura
-```text
-scenes/       Cena principal, jogador e mundo explorável
-scripts/      Estado, mapa, jogador, rotas e mundo
-data/         Dados da vila e catálogo de evidências
-tests/        Testes da mecânica, rotas e persistência
-docs/         Decisões e roadmap
-```
+## Salvamento
+Arquivo local: `user://cartografo_save.json` (formato versão 4). Dados antigos da versão anterior continuam compatíveis; novos campos recebem valores padrão.
 
-## Roadmap
-- **Fase 1:** fundamentos jogáveis.
-- **Fase 2:** exploração 2D, personagem, colisões e rotas.
-- **Fase 3:** memória, credibilidade, evidências e mentiras intencionais.
-- **Fase 4:** capítulos, progressão, salvamento, áudio e tutorial.
-- **Fase 5:** otimização Android, testes em aparelhos e publicação.
-
-**Limitações atuais:** o traço do mapa ainda ativa marcos predefinidos no mundo em vez de projetar sua geometria exata; a persistência é local ao dispositivo. A validação em Android físico e a exportação APK/AAB ainda estão pendentes.
+## Limitações atuais
+O traço do mapa ainda ativa marcos predefinidos no mundo, em vez de projetar a geometria exata. A arte, animações e áudio são provisórios. APK/AAB e validação em Android físico permanecem pendentes.

@@ -33,6 +33,12 @@ var support_summary_label: Label
 var credibility_label: Label
 var evidence_label: Label
 var confront_button: Button
+var dialogue_choices_container: VBoxContainer
+var chapter_title_label: Label
+var chapter_progress_label: Label
+var chapter_objectives_label: Label
+var tutorial_hint_label: Label
+var tutorial_dismiss_button: Button
 var undo_button: Button
 
 func _ready() -> void:
@@ -84,6 +90,7 @@ func _build_interface() -> void:
 	side_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	body_layout.add_child(side_panel)
 	side_panel.add_child(_build_testimony_section())
+	side_panel.add_child(_build_chapter_section())
 	side_panel.add_child(_build_world_section())
 	side_panel.add_child(_build_journal_section())
 
@@ -270,6 +277,9 @@ func _build_testimony_section() -> Control:
 	confront_button.visible = false
 	confront_button.pressed.connect(_on_confront_tome_pressed)
 	stack.add_child(confront_button)
+	dialogue_choices_container = VBoxContainer.new()
+	dialogue_choices_container.add_theme_constant_override("separation",6)
+	stack.add_child(dialogue_choices_container)
 	return panel
 
 func _build_world_section() -> Control:
@@ -295,6 +305,32 @@ func _build_world_section() -> Control:
 	support_summary_label = _label("Fale com os moradores para sustentar seus desenhos.",10,COLORS["muted"],false)
 	support_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(support_summary_label)
+	return panel
+
+func _build_chapter_section() -> Control:
+	var panel := _make_panel(Color("#edf0e7"),Color("#d2d9ca"))
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation",7)
+	panel.add_child(stack)
+	stack.add_child(_label("DIÁRIO DE JORNADA",10,COLORS["green_dark"],true))
+	chapter_title_label = _label("Capítulo 01 · A ponte esquecida",14,COLORS["ink"],true)
+	chapter_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(chapter_title_label)
+	chapter_progress_label = _label("0 / 7 objetivos",10,COLORS["muted"],true)
+	stack.add_child(chapter_progress_label)
+	chapter_objectives_label = _label("",10,COLORS["ink"],false)
+	chapter_objectives_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(chapter_objectives_label)
+	var divider := ColorRect.new()
+	divider.color = COLORS["line"]
+	divider.custom_minimum_size = Vector2(0,1)
+	stack.add_child(divider)
+	tutorial_hint_label = _label("",11,COLORS["green_dark"],false)
+	tutorial_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(tutorial_hint_label)
+	tutorial_dismiss_button = _make_button("Entendi")
+	tutorial_dismiss_button.pressed.connect(_on_dismiss_tutorial_pressed)
+	stack.add_child(tutorial_dismiss_button)
 	return panel
 
 func _build_journal_section() -> Control:
@@ -395,13 +431,51 @@ func _on_npc_pressed(npc_id: String) -> void:
 			labels.append("nega %s" % _kind_name(kind).to_lower())
 	testimony_meta_label.text = "   ·   ".join(PackedStringArray(labels)).to_upper() if not labels.is_empty() else "SEM TESTEMUNHO SOBRE ESTES LUGARES"
 	credibility_label.text = "Credibilidade: %d/100 · %s" % [game_state.get_credibility(npc_id), game_state.get_credibility_label(npc_id)]
+	_rebuild_dialogue_choices()
 	_refresh_ui()
 
 func _on_confront_tome_pressed() -> void:
 	var confession: String = game_state.confront_npc("tome")
 	quote_label.text = "“%s”" % confession
 	testimony_meta_label.text = "MENTIRA DELIBERADA CONFIRMADA POR EVIDÊNCIAS"
+	_rebuild_dialogue_choices()
 	credibility_label.text = "Credibilidade: %d/100 · %s" % [game_state.get_credibility("tome"), game_state.get_credibility_label("tome")]
+	_refresh_ui()
+
+func _rebuild_dialogue_choices() -> void:
+	if dialogue_choices_container == null:
+		return
+	for child in dialogue_choices_container.get_children():
+		child.queue_free()
+	if selected_npc_id == "tome" and game_state.was_confronted("tome") and not game_state.chapter_choices.has("tome_response"):
+		var heading := _label("O QUE VOCÊ RESPONDE?",9,COLORS["muted"],true)
+		dialogue_choices_container.add_child(heading)
+		var forgive := _make_button("Ouvir antes de julgar")
+		forgive.pressed.connect(_on_story_choice_pressed.bind("tome_forgive"))
+		dialogue_choices_container.add_child(forgive)
+		var expose := _make_button("Revelar a mentira à aldeia")
+		expose.pressed.connect(_on_story_choice_pressed.bind("tome_expose"))
+		dialogue_choices_container.add_child(expose)
+	elif selected_npc_id == "bento" and game_state.is_chapter_unlocked("bell") and game_state.has_questioned("bento") and game_state.has_evidence("bell_clapper") and not game_state.chapter_choices.has("bell_fate"):
+		var heading := _label("O DESTINO DO SINO",9,COLORS["muted"],true)
+		dialogue_choices_container.add_child(heading)
+		var ring := _make_button("Devolver o som ao sino")
+		ring.pressed.connect(_on_story_choice_pressed.bind("bell_ring"))
+		dialogue_choices_container.add_child(ring)
+		var silence := _make_button("Preservar o silêncio")
+		silence.pressed.connect(_on_story_choice_pressed.bind("bell_silence"))
+		dialogue_choices_container.add_child(silence)
+
+func _on_story_choice_pressed(choice_id: String) -> void:
+	var result: Dictionary = game_state.choose_story_option(choice_id)
+	quote_label.text = "“%s”" % result["message"]
+	if result["success"]:
+		testimony_meta_label.text = "ESCOLHA REGISTRADA NO CADERNO"
+	_rebuild_dialogue_choices()
+	_refresh_ui()
+
+func _on_dismiss_tutorial_pressed() -> void:
+	game_state.dismiss_tutorial_hint()
 	_refresh_ui()
 
 func _save_game_state() -> void:
@@ -422,6 +496,12 @@ func _on_undo_pressed() -> void:
 		status_label.text = "O mapa ainda está em branco."
 	_refresh_ui()
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+		if exploration_world != null:
+			exploration_world.persist_player_location()
+		_save_game_state()
+
 func _refresh_ui() -> void:
 	if map_canvas == null:
 		return
@@ -440,7 +520,9 @@ func _refresh_ui() -> void:
 	support_summary_label.text = "   ·   ".join(living)
 	var evidence_names: Array[String] = game_state.get_evidence_summary()
 	evidence_label.text = "EVIDÊNCIAS  ·  " + (" · ".join(evidence_names) if not evidence_names.is_empty() else "nenhuma descoberta")
-	confront_button.visible = selected_npc_id == "tome" and game_state.has_intentional_lie("tome", "bridge")
+	confront_button.visible = selected_npc_id == "tome" and game_state.has_intentional_lie("tome", "bridge") and not game_state.was_confronted("tome")
+	_update_chapter_panel()
+	_rebuild_dialogue_choices()
 	if selected_npc_id != "":
 		credibility_label.text = "Credibilidade: %d/100 · %s" % [game_state.get_credibility(selected_npc_id), game_state.get_credibility_label(selected_npc_id)]
 	var present_count := game_state.get_materialized_count()
@@ -460,6 +542,23 @@ func _refresh_ui() -> void:
 	if selected_npc_id == "":
 		quote_label.text = "Ninguém falou com você ainda. Comece pela hospedaria."
 		testimony_meta_label.text = "TESTEMUNHO NÃO INVESTIGADO"
+		credibility_label.text = "Credibilidade: ainda desconhecida"
+
+func _update_chapter_panel() -> void:
+	var progress: Dictionary = game_state.get_chapter_progress()
+	chapter_title_label.text = progress["title"]
+	chapter_progress_label.text = "%d / %d objetivos concluídos" % [progress["completed"], progress["total"]]
+	var lines: Array[String] = []
+	for objective in progress["objectives"]:
+		var marker := "✓" if objective["done"] else "○"
+		lines.append("%s  %s" % [marker, objective["title"]])
+	if progress["chapter_id"] == "complete":
+		lines.append("✓  Jornada inicial concluída")
+	chapter_objectives_label.text = "\n".join(lines)
+	var hint := game_state.get_tutorial_hint()
+	tutorial_hint_label.text = hint
+	tutorial_hint_label.visible = not hint.is_empty()
+	tutorial_dismiss_button.visible = not hint.is_empty()
 
 func _kind_name(kind: String) -> String:
 	return {"bridge":"Ponte","forest":"Bosque","road":"Estrada"}.get(kind,kind.capitalize())

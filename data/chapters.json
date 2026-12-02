@@ -1,0 +1,18 @@
+{
+  "chapters": [
+    {
+      "id": "bridge",
+      "title": "A ponte esquecida",
+      "objectives": ["talk_alzira", "draw_bridge", "find_anchor", "find_ledger", "find_memory", "confront_tome", "choose_tome_response"]
+    },
+    {
+      "id": "bell",
+      "title": "O sino sem sombra",
+      "objectives": ["talk_bento", "find_bell_clapper", "choose_bell_fate"]
+    }
+  ],
+  "story_choices": {
+    "tome_response": ["forgive", "expose"],
+    "bell_fate": ["ring", "silence"]
+  }
+}

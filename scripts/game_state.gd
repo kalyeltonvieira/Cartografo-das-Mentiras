@@ -3,19 +3,21 @@ extends RefCounted
 
 signal state_changed
 
-const SAVE_VERSION := 3
+const SAVE_VERSION := 4
 const DEFAULT_SAVE_PATH := "user://cartografo_save.json"
+
 const NPCS: Array[Dictionary] = [
 	{"id":"alzira","name":"Dona Alzira","role":"A guardiã da hospedaria","portrait":"A","base_credibility":72,"quote":"Quando eu era menina, atravessava uma ponte de pedra a leste. O bosque começava logo depois do poço.","motive":"Quer preservar as lembranças da antiga vila.","facts":{"bridge":"believe","forest":"believe","road":"unknown"}},
 	{"id":"tome","name":"Tomé","role":"O barqueiro","portrait":"T","base_credibility":82,"quote":"Ponte? Nunca houve ponte alguma por aqui. Só água e neblina. Do bosque eu não sei nada.","motive":"Tem medo de que a antiga travessia revele o que aconteceu naquela noite.","facts":{"bridge":"deny","forest":"unknown","road":"unknown"}},
 	{"id":"lia","name":"Lia","role":"A aprendiz de boticária","portrait":"L","base_credibility":88,"quote":"As árvores escondem um caminho antigo. Minha avó dizia que ele terminava perto das casas.","motive":"Procura reconstruir o caminho usado por sua avó.","facts":{"bridge":"unknown","forest":"believe","road":"believe"}},
-	{"id":"bento","name":"Bento","role":"O sineiro","portrait":"B","base_credibility":56,"quote":"A ponte existia, sim. Eu a vi em sonhos antes de nascer. Mas estrada? Estrada nenhuma chega até aqui.","motive":"Confunde sonhos, lembranças e histórias que ouviu na infância.","facts":{"bridge":"believe","forest":"unknown","road":"deny"}}
+	{"id":"bento","name":"Bento","role":"O sineiro","portrait":"B","base_credibility":56,"quote":"A ponte existia, sim. Eu a vi em sonhos antes de nascer. Mas estrada? Estrada nenhuma chega até aqui.","motive":"Confunde sonhos, lembranças e histórias que ouviu na infância.","facts":{"bridge":"believe","forest":"unknown","road":"deny","bell":"believe"}}
 ]
 const ELEMENT_NAMES := {"road":"Estrada","bridge":"Ponte","forest":"Bosque"}
 const EVIDENCE_CATALOG: Dictionary = {
 	"stone_anchor":{"name":"A pedra de amarração","description":"Uma peça de pedra lavrada, enterrada na margem. O encaixe e as marcas de desgaste indicam que sustentava uma antiga ponte.","kind":"bridge"},
 	"ferry_ledger":{"name":"O livro do embarcadouro","description":"Um registro antigo, assinado por Tomé, lista reparos e cobranças na ponte que ele jurou nunca ter existido.","kind":"bridge"},
-	"memory_fragment":{"name":"Fragmento de memória","description":"Um pedaço de lembrança preservado entre as árvores. Nele, a avó de Lia aparece mostrando a trilha que contorna o poço.","kind":"forest"}
+	"memory_fragment":{"name":"Fragmento de memória","description":"Um pedaço de lembrança preservado entre as árvores. Nele, a avó de Lia aparece mostrando a trilha que contorna o poço.","kind":"forest"},
+	"bell_clapper":{"name":"O badalo sem sino","description":"Um badalo de bronze coberto de musgo. A inscrição combina com o sino antigo da torre, mas a peça parece ter sido removida de propósito.","kind":"bell"}
 }
 
 var questioned_npcs: Dictionary = {}
@@ -24,6 +26,9 @@ var known_evidence: Dictionary = {}
 var disproven_claims: Dictionary = {}
 var known_intentional_lies: Dictionary = {}
 var confronted_npcs: Dictionary = {}
+var chapter_choices: Dictionary = {}
+var tutorial_seen: Dictionary = {}
+var player_position: Vector2 = Vector2(420, 520)
 var elements: Array[Dictionary] = []
 var next_element_id: int = 1
 var memory_fragment_found: bool = false
@@ -111,6 +116,12 @@ func add_element(kind: String, points: PackedVector2Array) -> Dictionary:
 	state_changed.emit()
 	return element
 
+func has_drawn_element(kind: String) -> bool:
+	for element in elements:
+		if element.get("kind", "") == kind:
+			return true
+	return false
+
 func erase_nearest(normalized_position: Vector2) -> bool:
 	if elements.is_empty():
 		return false
@@ -143,6 +154,8 @@ func undo_last_element() -> bool:
 func reveal_evidence(evidence_id: String) -> bool:
 	if not EVIDENCE_CATALOG.has(evidence_id) or known_evidence.has(evidence_id):
 		return false
+	if evidence_id == "bell_clapper" and not is_chapter_unlocked("bell"):
+		return false
 	known_evidence[evidence_id] = true
 	match evidence_id:
 		"stone_anchor":
@@ -159,6 +172,9 @@ func reveal_evidence(evidence_id: String) -> bool:
 			memory_fragment_found = true
 			credibility["lia"] = mini(100, get_credibility("lia") + 10)
 			_add_journal("O fragmento confirma parte da lembrança da avó de Lia.")
+		"bell_clapper":
+			credibility["bento"] = mini(100, get_credibility("bento") + 12)
+			_add_journal("O badalo prova que o sino foi silenciado. Bento parece reconhecer a inscrição.")
 	_refresh_elements()
 	state_changed.emit()
 	return true
@@ -192,6 +208,54 @@ func confront_npc(npc_id: String) -> String:
 func was_confronted(npc_id: String) -> bool:
 	return confronted_npcs.has(npc_id)
 
+func choose_story_option(choice_id: String) -> Dictionary:
+	match choice_id:
+		"tome_forgive":
+			if not was_confronted("tome"):
+				return {"success":false,"message":"Você ainda não ouviu a confissão de Tomé."}
+			if chapter_choices.has("tome_response"):
+				return {"success":false,"message":"Você já decidiu como responder a Tomé."}
+			chapter_choices["tome_response"] = "forgive"
+			credibility["tome"] = mini(100, get_credibility("tome") + 8)
+			_add_journal("Você decidiu ouvir Tomé antes de julgá-lo.")
+			state_changed.emit()
+			return {"success":true,"message":"Você guarda a acusação por enquanto. Tomé promete contar o que viu na outra margem."}
+		"tome_expose":
+			if not was_confronted("tome"):
+				return {"success":false,"message":"Você ainda não ouviu a confissão de Tomé."}
+			if chapter_choices.has("tome_response"):
+				return {"success":false,"message":"Você já decidiu como responder a Tomé."}
+			chapter_choices["tome_response"] = "expose"
+			credibility["tome"] = maxi(0, get_credibility("tome") - 8)
+			credibility["alzira"] = mini(100, get_credibility("alzira") + 4)
+			_add_journal("Você decidiu revelar a mentira de Tomé aos moradores.")
+			state_changed.emit()
+			return {"success":true,"message":"A mentira deixa de ser segredo. A aldeia passa a questionar tudo o que Tomé diz."}
+		"bell_ring":
+			if not is_chapter_unlocked("bell") or not has_evidence("bell_clapper") or not has_questioned("bento"):
+				return {"success":false,"message":"Investigue o badalo e escute Bento antes de decidir."}
+			if chapter_choices.has("bell_fate"):
+				return {"success":false,"message":"O destino do sino já foi escolhido."}
+			chapter_choices["bell_fate"] = "ring"
+			credibility["bento"] = mini(100, get_credibility("bento") + 6)
+			_add_journal("Você escolheu devolver o som ao sino antigo.")
+			state_changed.emit()
+			return {"success":true,"message":"O sino volta a tocar. O som atravessa o bosque e desperta uma lembrança que não pertence a nenhum morador vivo."}
+		"bell_silence":
+			if not is_chapter_unlocked("bell") or not has_evidence("bell_clapper") or not has_questioned("bento"):
+				return {"success":false,"message":"Investigue o badalo e escute Bento antes de decidir."}
+			if chapter_choices.has("bell_fate"):
+				return {"success":false,"message":"O destino do sino já foi escolhido."}
+			chapter_choices["bell_fate"] = "silence"
+			credibility["bento"] = maxi(0, get_credibility("bento") - 6)
+			_add_journal("Você decidiu manter o sino em silêncio.")
+			state_changed.emit()
+			return {"success":true,"message":"O sino permanece mudo. Talvez algumas lembranças sejam perigosas demais para despertar."}
+	return {"success":false,"message":"Escolha desconhecida."}
+
+func was_confronted(npc_id: String) -> bool:
+	return confronted_npcs.has(npc_id)
+
 func mark_memory_fragment_found() -> bool:
 	return reveal_evidence("memory_fragment")
 
@@ -213,6 +277,95 @@ func get_materialized_count() -> int:
 			count += 1
 	return count
 
+func _has_chapter_one_complete() -> bool:
+	return has_questioned("alzira") and has_drawn_element("bridge") and has_evidence("stone_anchor") and has_evidence("ferry_ledger") and has_evidence("memory_fragment") and was_confronted("tome") and chapter_choices.has("tome_response")
+
+func is_chapter_unlocked(chapter_id: String) -> bool:
+	if chapter_id == "bridge":
+		return true
+	if chapter_id == "bell":
+		return _has_chapter_one_complete()
+	return false
+
+func get_current_chapter_id() -> String:
+	if not _has_chapter_one_complete():
+		return "bridge"
+	if not chapter_choices.has("bell_fate"):
+		return "bell"
+	return "complete"
+
+func get_current_chapter_title() -> String:
+	match get_current_chapter_id():
+		"bridge": return "Capítulo 01 · A ponte esquecida"
+		"bell": return "Capítulo 02 · O sino sem sombra"
+		_: return "Capítulo 02 concluído"
+
+func get_chapter_objectives() -> Array[Dictionary]:
+	var objectives: Array[Dictionary] = []
+	if get_current_chapter_id() == "bridge":
+		objectives = [
+			{"id":"talk_alzira","title":"Ouvir a lembrança de Dona Alzira","done":has_questioned("alzira")},
+			{"id":"draw_bridge","title":"Desenhar a ponte a leste","done":has_drawn_element("bridge")},
+			{"id":"find_anchor","title":"Encontrar a pedra de amarração","done":has_evidence("stone_anchor")},
+			{"id":"find_ledger","title":"Encontrar o livro do embarcadouro","done":has_evidence("ferry_ledger")},
+			{"id":"find_memory","title":"Recuperar o fragmento no bosque","done":has_evidence("memory_fragment")},
+			{"id":"confront_tome","title":"Confrontar Tomé com as provas","done":was_confronted("tome")},
+			{"id":"choose_tome_response","title":"Decidir o que fazer com a confissão","done":chapter_choices.has("tome_response")}
+		]
+	elif get_current_chapter_id() == "bell":
+		objectives = [
+			{"id":"talk_bento","title":"Ouvir Bento sobre o sino antigo","done":has_questioned("bento")},
+			{"id":"find_bell_clapper","title":"Encontrar o badalo desaparecido","done":has_evidence("bell_clapper")},
+			{"id":"choose_bell_fate","title":"Decidir se o sino deve voltar a tocar","done":chapter_choices.has("bell_fate")}
+		]
+	return objectives
+
+func get_chapter_progress() -> Dictionary:
+	var objectives := get_chapter_objectives()
+	var completed := 0
+	for objective in objectives:
+		if objective["done"]:
+			completed += 1
+	return {"completed":completed,"total":objectives.size(),"objectives":objectives,"chapter_id":get_current_chapter_id(),"title":get_current_chapter_title()}
+
+func get_tutorial_step_id() -> String:
+	for objective in get_chapter_objectives():
+		if not objective["done"]:
+			return str(objective["id"])
+	return "all_complete"
+
+func get_tutorial_hint() -> String:
+	var step := get_tutorial_step_id()
+	if tutorial_seen.has(step):
+		return ""
+	var hints := {
+		"talk_alzira":"Dica · Comece conversando com Dona Alzira. Uma lembrança pode ser o primeiro traço do mapa.",
+		"draw_bridge":"Dica · Escolha Ponte e trace uma linha atravessando o lado leste do mapa.",
+		"find_anchor":"Dica · Entre em EXPLORAR e procure o brilho perto da margem do rio.",
+		"find_ledger":"Dica · O livro molhado está próximo das casas, ao sul do poço.",
+		"find_memory":"Dica · Desenhe o bosque, sustente-o com testemunhos e procure o fragmento entre as árvores.",
+		"confront_tome":"Dica · Volte às vozes da aldeia, selecione Tomé e confronte-o com o livro.",
+		"choose_tome_response":"Dica · Sua resposta muda a reputação de Tomé e fica registrada no progresso.",
+		"talk_bento":"Dica · O próximo capítulo começa ouvindo Bento sobre o sino que deixou de tocar.",
+		"find_bell_clapper":"Dica · A nova pista está no fundo do bosque. Procure outro brilho entre as árvores.",
+		"choose_bell_fate":"Dica · Você pode devolver o som ao sino ou preservar o silêncio. A escolha não pode ser desfeita.",
+		"all_complete":"Dica · Este capítulo terminou. Suas escolhas foram salvas."
+	}
+	return hints.get(step, "")
+
+func dismiss_tutorial_hint() -> void:
+	var step := get_tutorial_step_id()
+	if tutorial_seen.has(step):
+		return
+	tutorial_seen[step] = true
+	state_changed.emit()
+
+func set_player_position(position: Vector2) -> void:
+	player_position = Vector2(clampf(position.x, 0.0, 1800.0), clampf(position.y, 0.0, 1100.0))
+
+func get_player_position() -> Vector2:
+	return player_position
+
 func get_latest_journal() -> Array[String]:
 	return journal.duplicate()
 
@@ -229,7 +382,22 @@ func save_to_file(path: String = DEFAULT_SAVE_PATH) -> bool:
 		for point in points:
 			point_values.append([point.x, point.y])
 		serialized_elements.append({"id":element["id"],"kind":element["kind"],"points":point_values})
-	var payload := {"save_version":SAVE_VERSION,"questioned_npcs":questioned_npcs.keys(),"credibility":credibility,"known_evidence":known_evidence.keys(),"disproven_claims":disproven_claims,"known_intentional_lies":known_intentional_lies,"confronted_npcs":confronted_npcs.keys(),"elements":serialized_elements,"next_element_id":next_element_id,"memory_fragment_found":memory_fragment_found,"journal":journal}
+	var payload := {
+		"save_version":SAVE_VERSION,
+		"questioned_npcs":questioned_npcs.keys(),
+		"credibility":credibility,
+		"known_evidence":known_evidence.keys(),
+		"disproven_claims":disproven_claims,
+		"known_intentional_lies":known_intentional_lies,
+		"confronted_npcs":confronted_npcs.keys(),
+		"chapter_choices":chapter_choices,
+		"tutorial_seen":tutorial_seen.keys(),
+		"player_position":[player_position.x,player_position.y],
+		"elements":serialized_elements,
+		"next_element_id":next_element_id,
+		"memory_fragment_found":memory_fragment_found,
+		"journal":journal
+	}
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		push_warning("Não foi possível salvar o progresso: %s" % FileAccess.get_open_error())
@@ -268,6 +436,13 @@ func load_from_file(path: String = DEFAULT_SAVE_PATH) -> bool:
 	for npc_id in payload.get("confronted_npcs", []):
 		if not get_npc(str(npc_id)).is_empty():
 			confronted_npcs[str(npc_id)] = true
+	chapter_choices = payload.get("chapter_choices", {}).duplicate(true)
+	tutorial_seen.clear()
+	for step_id in payload.get("tutorial_seen", []):
+		tutorial_seen[str(step_id)] = true
+	var saved_position: Array = payload.get("player_position", [420.0,520.0])
+	if saved_position.size() >= 2:
+		player_position = Vector2(clampf(float(saved_position[0]),0.0,1800.0),clampf(float(saved_position[1]),0.0,1100.0))
 	elements.clear()
 	var max_id := 0
 	for saved_element in payload.get("elements", []):

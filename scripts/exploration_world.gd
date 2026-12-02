@@ -14,7 +14,8 @@ const INTERACTION_DISTANCE := 104.0
 const EVIDENCE_SITES: Array[Dictionary] = [
 	{"id":"stone_anchor","position":Vector2(690, 520),"label":"Pedra antiga"},
 	{"id":"ferry_ledger","position":Vector2(625, 700),"label":"Livro molhado"},
-	{"id":"memory_fragment","position":MEMORY_POSITION,"label":"Fragmento"}
+	{"id":"memory_fragment","position":MEMORY_POSITION,"label":"Fragmento"},
+	{"id":"bell_clapper","position":Vector2(1650, 850),"label":"Badalo antigo"}
 ]
 
 @onready var player: CharacterBody2D = $Player
@@ -33,6 +34,8 @@ func setup(state) -> void:
 
 func _ready() -> void:
 	_build_world_collisions()
+	if game_state != null:
+		player.position = game_state.get_player_position()
 	_sync_from_game_state()
 
 func refresh_beliefs() -> void:
@@ -107,7 +110,11 @@ func _sync_from_game_state() -> void:
 	_emit_world_status()
 
 func _emit_world_status() -> void:
-	if game_state != null and game_state.memory_fragment_found:
+	if game_state != null and game_state.get_current_chapter_id() == "complete":
+		status_changed.emit("Os dois capítulos estão concluídos. Suas escolhas permanecem registradas.")
+	elif game_state != null and game_state.is_chapter_unlocked("bell"):
+		status_changed.emit("Capítulo 02: procure o badalo sem sino no fundo do bosque.")
+	elif game_state != null and game_state.memory_fragment_found:
 		status_changed.emit("Fragmento recuperado. A lembrança agora faz parte do seu caderno.")
 	elif not bridge_exists:
 		status_changed.emit("O rio está bloqueado. Ouça os moradores e desenhe uma ponte que eles sustentem.")
@@ -126,6 +133,8 @@ func try_interact() -> void:
 		if game_state.has_evidence(evidence_id):
 			continue
 		if evidence_id == "memory_fragment" and not forest_exists:
+			continue
+		if evidence_id == "bell_clapper" and (not forest_exists or not game_state.is_chapter_unlocked("bell")):
 			continue
 		var distance: float = player.global_position.distance_to(site["position"])
 		if distance < nearest_distance:
@@ -146,6 +155,8 @@ func try_interact() -> void:
 			"memory_fragment":
 				discovery_completed.emit()
 				status_changed.emit("Você recuperou um fragmento de memória: a avó de Lia aparece mostrando uma trilha escondida no bosque.")
+			"bell_clapper":
+				status_changed.emit("Você encontrou o badalo do sino antigo. Bento precisa ver esta inscrição.")
 		queue_redraw()
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -239,6 +250,11 @@ func _draw_forest() -> void:
 		draw_circle(Vector2(x - 5, y - 6), radius * 0.48, Color("#6f8e69"))
 	draw_rect(Rect2(Vector2(FOREST_GATE_X - 8, 480), Vector2(16, 80)), Color("#8b7456"), true)
 	
+func persist_player_location() -> void:
+	if game_state != null and is_instance_valid(player):
+		game_state.set_player_position(player.global_position)
+		game_state.save_to_file()
+
 func _draw_road() -> void:
 	if not RouteRules.has_materialized_element(game_state, "road"):
 		return
@@ -267,6 +283,8 @@ func _draw_labels() -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(100, 120), "VILA", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("#697b62"))
 	draw_string(ThemeDB.fallback_font, Vector2(810, 78), "RIO", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#e8f0e8"))
 	draw_string(ThemeDB.fallback_font, Vector2(1400, 80), "BOSQUE", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("#4b694f"))
+	if game_state != null and game_state.is_chapter_unlocked("bell"):
+		draw_string(ThemeDB.fallback_font, Vector2(1570, 790), "TORRE ANTIGA", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("#4b5948"))
 	draw_string(ThemeDB.fallback_font, Vector2(90, 1040), "WASD / SETAS  ·  E INVESTIGA", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#71806a"))
 
 func _belief_exists(kind: String) -> bool:

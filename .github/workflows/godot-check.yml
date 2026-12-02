@@ -18,5 +18,5 @@ jobs:
         run: godot --headless --editor --path . --quit
       - name: Boot main scene
         run: godot --headless --path . --quit-after 5
-      - name: Run belief, evidence and save tests
+      - name: Run full phase tests
         run: godot --headless --path . --script res://tests/test_belief_system.gd
