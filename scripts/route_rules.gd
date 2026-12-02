@@ -1,9 +1,7 @@
 class_name VillageRouteRules
 extends RefCounted
 
-## A passagem exige duas coisas: o rumor precisa ser sustentado e o jogador
-## precisa ter desenhado o elemento. Ouvir alguém, sozinho, não cria uma ponte.
-
+## Uma rota exige um desenho existente e testemunhos/evidências que o sustentem.
 static func has_materialized_element(game_state, kind: String) -> bool:
 	if game_state == null:
 		return false

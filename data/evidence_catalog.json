@@ -1,0 +1,8 @@
+{
+  "chapter_id": "vila-inicial",
+  "evidence": [
+    {"id":"stone_anchor","name":"A pedra de amarração","location":[690,520],"proves":"A ponte de pedra existiu.","discredits":"tome:bridge"},
+    {"id":"ferry_ledger","name":"O livro do embarcadouro","location":[625,700],"proves":"Tomé participou dos reparos e sabia que a ponte existia.","reveals":"tome:bridge"},
+    {"id":"memory_fragment","name":"Fragmento de memória","location":[1515,520],"proves":"A trilha antiga mencionada pela avó de Lia existia."}
+  ]
+}

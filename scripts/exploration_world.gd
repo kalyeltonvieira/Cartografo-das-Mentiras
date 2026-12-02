@@ -10,6 +10,12 @@ const RIVER_RIGHT := 900.0
 const RIVER_CENTER_Y := 520.0
 const FOREST_GATE_X := 1210.0
 const MEMORY_POSITION := Vector2(1515, 520)
+const INTERACTION_DISTANCE := 104.0
+const EVIDENCE_SITES: Array[Dictionary] = [
+	{"id":"stone_anchor","position":Vector2(690, 520),"label":"Pedra antiga"},
+	{"id":"ferry_ledger","position":Vector2(625, 700),"label":"Livro molhado"},
+	{"id":"memory_fragment","position":MEMORY_POSITION,"label":"Fragmento"}
+]
 
 @onready var player: CharacterBody2D = $Player
 
@@ -106,25 +112,41 @@ func _emit_world_status() -> void:
 	elif not bridge_exists:
 		status_changed.emit("O rio está bloqueado. Ouça os moradores e desenhe uma ponte que eles sustentem.")
 	elif not forest_exists:
-		status_changed.emit("A ponte sustenta seus passos. A passagem da mata ainda não foi lembrada.")
+		status_changed.emit("A ponte existe. Desenhe o bosque e procure os vestígios na margem.")
 	else:
-		status_changed.emit("A ponte e a mata existem. Atravesse o bosque e investigue o brilho entre as árvores.")
+		status_changed.emit("Evidências encontradas: %d / %d. Investigue os brilhos e confronte as versões dos moradores." % [game_state.get_evidence_count(), EVIDENCE_SITES.size()])
 
 func try_interact() -> void:
 	if game_state == null:
 		return
-	if game_state.memory_fragment_found:
-		status_changed.emit("Você já guardou esse fragmento. O bosque não esquece.")
+	var nearest_id := ""
+	var nearest_distance := INTERACTION_DISTANCE
+	for site in EVIDENCE_SITES:
+		var evidence_id: String = site["id"]
+		if game_state.has_evidence(evidence_id):
+			continue
+		if evidence_id == "memory_fragment" and not forest_exists:
+			continue
+		var distance: float = player.global_position.distance_to(site["position"])
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest_id = evidence_id
+	if nearest_id == "":
+		if not forest_exists:
+			status_changed.emit("Nada ao alcance. O fragmento só pode ser alcançado quando a mata existir.")
+		else:
+			status_changed.emit("Nada ao alcance. Aproxime-se de um vestígio e toque em Investigar.")
 		return
-	if not forest_exists:
-		status_changed.emit("Não há caminho até o fragmento. A mata ainda não existe.")
-		return
-	if player.global_position.distance_to(MEMORY_POSITION) > 92.0:
-		status_changed.emit("Nada ao alcance. Procure o brilho no coração do bosque.")
-		return
-	if game_state.mark_memory_fragment_found():
-		discovery_completed.emit()
-		status_changed.emit("Você encontrou um fragmento de memória. Uma voz sussurra: “a igreja ficava depois do sino...”")
+	if game_state.reveal_evidence(nearest_id):
+		match nearest_id:
+			"stone_anchor":
+				status_changed.emit("Você encontrou a pedra de amarração. O encaixe prova que uma ponte já cruzou o rio.")
+			"ferry_ledger":
+				status_changed.emit("O livro do embarcadouro registra a assinatura de Tomé nos reparos da ponte. Você agora tem prova de uma mentira deliberada.")
+			"memory_fragment":
+				discovery_completed.emit()
+				status_changed.emit("Você recuperou um fragmento de memória: a avó de Lia aparece mostrando uma trilha escondida no bosque.")
+		queue_redraw()
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
@@ -142,7 +164,7 @@ func _draw() -> void:
 	_draw_bridge()
 	_draw_forest()
 	_draw_road()
-	_draw_memory_marker()
+	_draw_evidence_markers()
 	_draw_labels()
 
 func _draw_ground_details() -> void:
@@ -216,10 +238,7 @@ func _draw_forest() -> void:
 		draw_circle(Vector2(x, y), radius, Color("#46684e"))
 		draw_circle(Vector2(x - 5, y - 6), radius * 0.48, Color("#6f8e69"))
 	draw_rect(Rect2(Vector2(FOREST_GATE_X - 8, 480), Vector2(16, 80)), Color("#8b7456"), true)
-	draw_circle(MEMORY_POSITION, 27, Color("#e9dba6", 0.18))
-	draw_circle(MEMORY_POSITION, 12, Color("#f3d78a"))
-	draw_circle(MEMORY_POSITION, 5, Color("#fff4c7"))
-
+	
 func _draw_road() -> void:
 	if not RouteRules.has_materialized_element(game_state, "road"):
 		return
@@ -231,17 +250,24 @@ func _draw_road() -> void:
 	draw_polyline(points, Color("#e6d8bd"), 17.0, true)
 	draw_polyline(points, Color("#b49e7e"), 1.5, true)
 
-func _draw_memory_marker() -> void:
-	if not forest_exists or (game_state != null and game_state.memory_fragment_found):
-		return
-	draw_arc(MEMORY_POSITION, 34, 0.0, TAU, 48, Color("#fff0b8", 0.86), 2.0)
-	draw_string(ThemeDB.fallback_font, MEMORY_POSITION + Vector2(-58, 54), "Investigar (E)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#5c674f"))
+func _draw_evidence_markers() -> void:
+	for site in EVIDENCE_SITES:
+		var evidence_id: String = site["id"]
+		if game_state != null and game_state.has_evidence(evidence_id):
+			continue
+		if evidence_id == "memory_fragment" and not forest_exists:
+			continue
+		var position: Vector2 = site["position"]
+		draw_circle(position, 17.0, Color("#f2d58c", 0.17))
+		draw_arc(position, 13.0, 0.0, TAU, 32, Color("#d0a65e", 0.88), 2.0)
+		draw_circle(position, 4.0, Color("#fff0bd"))
+		draw_string(ThemeDB.fallback_font, position + Vector2(-35, 34), site["label"], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#665a48"))
 
 func _draw_labels() -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(100, 120), "VILA", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("#697b62"))
 	draw_string(ThemeDB.fallback_font, Vector2(810, 78), "RIO", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#e8f0e8"))
 	draw_string(ThemeDB.fallback_font, Vector2(1400, 80), "BOSQUE", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("#4b694f"))
-	draw_string(ThemeDB.fallback_font, Vector2(90, 1040), "WASD / SETAS", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#71806a"))
+	draw_string(ThemeDB.fallback_font, Vector2(90, 1040), "WASD / SETAS  ·  E INVESTIGA", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#71806a"))
 
 func _belief_exists(kind: String) -> bool:
 	return game_state != null and bool(game_state.get_belief(kind).get("exists", false))

@@ -30,11 +30,16 @@ var journal_label: Label
 var status_label: Label
 var materialized_label: Label
 var support_summary_label: Label
+var credibility_label: Label
+var evidence_label: Label
+var confront_button: Button
 var undo_button: Button
 
 func _ready() -> void:
 	game_state = GameStateScript.new()
+	game_state.load_from_file()
 	game_state.state_changed.connect(_refresh_ui)
+	game_state.state_changed.connect(_save_game_state)
 	_build_interface()
 	get_viewport().size_changed.connect(_adapt_layout)
 	_adapt_layout()
@@ -96,7 +101,7 @@ func _build_header() -> Control:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
 	var phase := _make_panel(Color("#e2e8dc"),Color("#cbd7c7"),12)
-	phase.add_child(_label("FASE 02  ·  EXPLORAÇÃO",11,COLORS["green_dark"],true))
+	phase.add_child(_label("FASE 03  ·  NARRATIVA SISTÊMICA",11,COLORS["green_dark"],true))
 	row.add_child(phase)
 	return row
 
@@ -154,7 +159,7 @@ func _build_exploration_page() -> Control:
 	stack.add_theme_constant_override("separation",8)
 	var heading := _label("A VILA, AGORA EM CARNE E TERRA",12,COLORS["ink"],true)
 	stack.add_child(heading)
-	var instruction := _label("WASD / setas para caminhar. No celular, use as setas abaixo. Atravesse o rio somente quando a ponte existir; a mata só se abre quando alguém acredita nela.",11,COLORS["muted"],false)
+	var instruction := _label("WASD / setas para caminhar. No celular, segure os controles direcionais. Aproxime-se dos brilhos e use E ou Investigar para recolher provas.",11,COLORS["muted"],false)
 	instruction.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(instruction)
 
@@ -233,7 +238,7 @@ func _build_testimony_section() -> Control:
 	stack.add_theme_constant_override("separation",8)
 	panel.add_child(stack)
 	stack.add_child(_label("AS VOZES DA ALDEIA",11,COLORS["green_dark"],true))
-	var intro := _label("Quatro moradores guardam versões diferentes do mesmo lugar. Toque para escutar.",11,COLORS["muted"],false)
+	var intro := _label("Cada morador tem uma reputação. Compare o que dizem com os vestígios que encontrar.",11,COLORS["muted"],false)
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(intro)
 	for npc in GameStateScript.NPCS:
@@ -256,6 +261,15 @@ func _build_testimony_section() -> Control:
 	stack.add_child(quote_label)
 	testimony_meta_label = _label("TESTEMUNHO NÃO INVESTIGADO",9,COLORS["muted"],true)
 	stack.add_child(testimony_meta_label)
+	credibility_label = _label("Credibilidade: ainda desconhecida",10,COLORS["green_dark"],true)
+	stack.add_child(credibility_label)
+	evidence_label = _label("EVIDÊNCIAS  ·  nenhuma descoberta",10,COLORS["muted"],false)
+	evidence_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(evidence_label)
+	confront_button = _make_button("Confrontar Tomé com as provas")
+	confront_button.visible = false
+	confront_button.pressed.connect(_on_confront_tome_pressed)
+	stack.add_child(confront_button)
 	return panel
 
 func _build_world_section() -> Control:
@@ -380,7 +394,19 @@ func _on_npc_pressed(npc_id: String) -> void:
 		elif opinion == "deny":
 			labels.append("nega %s" % _kind_name(kind).to_lower())
 	testimony_meta_label.text = "   ·   ".join(PackedStringArray(labels)).to_upper() if not labels.is_empty() else "SEM TESTEMUNHO SOBRE ESTES LUGARES"
+	credibility_label.text = "Credibilidade: %d/100 · %s" % [game_state.get_credibility(npc_id), game_state.get_credibility_label(npc_id)]
 	_refresh_ui()
+
+func _on_confront_tome_pressed() -> void:
+	var confession: String = game_state.confront_npc("tome")
+	quote_label.text = "“%s”" % confession
+	testimony_meta_label.text = "MENTIRA DELIBERADA CONFIRMADA POR EVIDÊNCIAS"
+	credibility_label.text = "Credibilidade: %d/100 · %s" % [game_state.get_credibility("tome"), game_state.get_credibility_label("tome")]
+	_refresh_ui()
+
+func _save_game_state() -> void:
+	if game_state != null:
+		game_state.save_to_file()
 
 func _on_stroke_created(kind: String, points: PackedVector2Array) -> void:
 	game_state.add_element(kind,points)
@@ -412,6 +438,11 @@ func _refresh_ui() -> void:
 			state_name = "instável" if belief["stability"] == "unstable" else "estável"
 		living.append("%s: %s" % [_kind_name(kind),state_name])
 	support_summary_label.text = "   ·   ".join(living)
+	var evidence_names: Array[String] = game_state.get_evidence_summary()
+	evidence_label.text = "EVIDÊNCIAS  ·  " + (" · ".join(evidence_names) if not evidence_names.is_empty() else "nenhuma descoberta")
+	confront_button.visible = selected_npc_id == "tome" and game_state.has_intentional_lie("tome", "bridge")
+	if selected_npc_id != "":
+		credibility_label.text = "Credibilidade: %d/100 · %s" % [game_state.get_credibility(selected_npc_id), game_state.get_credibility_label(selected_npc_id)]
 	var present_count := game_state.get_materialized_count()
 	if present_count == 0:
 		reality_label.text = "Nenhuma estrutura ganhou forma ainda. Um desenho precisa de ao menos uma testemunha sem oposição suficiente."
